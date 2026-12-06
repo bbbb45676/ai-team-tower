@@ -1,6 +1,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>AI 團隊大樓</title>
+<script src="/theme/boot.js"></script><!-- 電競主題換好前先蓋讀取畫面 -->
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap">
@@ -71,6 +72,9 @@ h3 { font-size: 12px; font-weight: 600; letter-spacing: .05em; color: var(--mute
 .btn { border: 1px solid var(--line-2); background: var(--surface); border-radius: 8px; padding: 6px 12px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
 .btn svg { width: 15px; height: 15px; }
 .btn:hover { border-color: var(--ink); }
+.prv { padding: 2px 10px 4px; max-height: 260px; overflow: auto; } .prv-r { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 13px; } .prv-r > span:first-child { flex: 1; min-width: 0; }
+.autseg.two, .prv-r .autseg { grid-template-columns: repeat(2, 1fr); } .prv-r .autseg { width: 150px; flex: none; }
+.pmenu .prv-r .autseg button { display: block; justify-content: center; text-align: center; padding: 4px 0; font-size: 12px; border-radius: 8px; color: var(--muted); }
 .btn.pri { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
 .btn.amber { background: var(--amber); color: #fff; border-color: var(--amber); }
 .btn[aria-disabled="true"] { opacity: .45; cursor: default; }
@@ -416,9 +420,19 @@ textarea.plan { font-family: var(--f-mono); font-size: 12.5px; min-height: 220px
 @media (max-width: 760px) { .aprow { grid-template-columns: 40px minmax(0, 1fr) auto; } .aprow .apd, .aprow .apb .btn.link { display: none; } }
 .pwrap { position: relative; display: inline-flex; }
 .dk.warn { color: #c84a3a; }
+#authBar { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 9000; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 24px); padding: 9px 10px 9px 16px; border-radius: 12px; background: #b3261e; color: #fff; font-size: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.28); }
+#authBar { flex-wrap: wrap; justify-content: center; }
+#authBar[hidden], #authBar [hidden] { display: none; }
+#authBar a { color: #fff; font-weight: 700; }
+#authBar input { width: 190px; font: inherit; font-size: 13px; padding: 6px 9px; border: 0; border-radius: 8px; }
+#authBar button { flex: none; font: inherit; font-weight: 700; padding: 6px 14px; border: 0; border-radius: 8px; background: #fff; color: #b3261e; cursor: pointer; }
 .pmenu { position: absolute; bottom: calc(100% + 12px); left: 50%; transform: translateX(-50%); width: 320px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 40px rgba(0,0,0,.18); padding: 8px; display: grid; gap: 2px; z-index: 30; }
 .pmenu .pm-h { font-size: 12px; font-weight: 700; color: var(--muted); padding: 6px 10px 4px; }
 .pmenu .pm-f { font-size: 11.5px; color: var(--muted); padding: 6px 10px 2px; border-top: 1px solid var(--line); margin-top: 4px; }
+.pmenu { max-height: calc(100vh - 120px); overflow: auto; }
+.prv-r .autseg.three { width: 186px; grid-template-columns: repeat(3, 1fr); } .pmenu .prv-r .autseg.three button { white-space: nowrap; }
+.pmenu .pm-tune { display: flex; gap: 6px; padding: 8px 6px 2px; border-top: 1px solid var(--line); margin-top: 4px; }
+.pmenu .pm-tune .btn { flex: 1; justify-content: center; border: 1px solid var(--line-2, var(--line)); padding: 7px 10px; font-size: 13px; }
 .pmenu button { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; border: 0; background: none; border-radius: 10px; padding: 9px 10px; cursor: pointer; font: inherit; color: var(--ink); }
 .pmenu button:hover { background: var(--surface-2); }
 .pmenu button span { display: grid; gap: 2px; }
@@ -435,6 +449,12 @@ textarea.plan { font-family: var(--f-mono); font-size: 12.5px; min-height: 220px
 .pmenu .pm-key .pm-row .btn { padding: 6px 10px; white-space: nowrap; }
 .pmenu .pm-key em { font-style: normal; font-size: 11.5px; color: var(--muted); }
 .pmenu .pm-key a { color: #c84a3a; }
+#authMenu { max-height: 75vh; overflow-y: auto; }
+.pmenu .pm-key a.pm-link { color: #3d6a99; }
+.pmenu .pm-acct { display: flex; align-items: center; }
+.pmenu .pm-acct > button:first-child { flex: 1; min-width: 0; }
+.pmenu .pm-acct .pm-x { color: var(--muted); padding: 6px 9px; font-size: 15px; }
+.pmenu .pm-acct .pm-x:hover { color: #c84a3a; }
 .nbform { display: grid; }
 .nbjob { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-top: 8px; }
 .nbjob .k { font-weight: 700; font-size: 13.5px; }
@@ -460,6 +480,12 @@ textarea.plan { font-family: var(--f-mono); font-size: 12.5px; min-height: 220px
 .dhead .mlv + .pill { margin-left: 6px; }
 .share #dReq, .share #dPerm, .share #dAuth, .share [data-b="add"], .share #inbox, .share .newreq, .share .gchat, .share [data-act="ok"], .share [data-act="no"], .share [data-act="ap-toggle"], .share [data-act="ap-run"], .share [data-act="ap-rtoggle"], .share [data-act="ap-copy"], .share [data-act="ap-hdone"], .share [data-act="tb-open"], .share .apcaps, .share #ap-cap,
 .share [data-act="plan-ok"], .share [data-act="plan-revise"], .share [data-act="plan-ask"], .share [data-act="approve-all"], .share [data-act="cancel"], .share [data-act="gapprove"], .share [data-act="gdiscard"], .share [data-act="gedit"], .share [data-act="gadd"], .share [data-act="gimport"], .share [data-act="gtask"], .share [data-act="recruit"], .share [data-gst], .share textarea { display: none !important; }
+.share [data-act="cancel-task"], .share [data-act="dept-retry"] { display: none !important; }
+.share.requests #dReq { display: inline-flex !important; }
+.share.requests .newreq { display: block !important; }
+.share.requests .newreq textarea, .share.review .dcard textarea:not([hidden]), .share.review textarea[id^="fu-"] { display: block !important; }
+.share.review [data-act="plan-ok"], .share.review [data-act="plan-revise"], .share.review [data-act="plan-ask"], .share.review [data-act="approve-all"] { display: inline-flex !important; }
+.share.review .gchat.pqa { display: grid !important; }
 .sharebadge { position: fixed; top: 14px; right: 16px; z-index: 50; background: var(--ink); color: var(--surface); font-size: 12.5px; font-weight: 700; padding: 6px 12px; border-radius: 999px; box-shadow: 0 4px 14px rgba(0,0,0,.15); }
 .costnote { font-size: 11.5px; color: var(--muted); }
 .md h4 { font-size: 13.5px; margin: 12px 0 4px; }
@@ -544,6 +570,11 @@ details.howto[open] summary { margin-bottom: 10px; }
 .inbox.has { background: var(--amber); border-color: var(--amber); color: #fff; }
 .inbox.has .n { background: rgba(255, 255, 255, .25); }
 .inbox.bump { animation: bump .7s cubic-bezier(.2, .8, .2, 1); }
+/* 右上角「提醒」打開後：提醒、待辦兩頁 */
+.itabs { display: flex; gap: 4px; padding: 4px; margin: 0 0 14px; border-radius: 12px; background: var(--surface-2); position: sticky; top: 0; z-index: 2; }
+.itabs button { flex: 1; border: 0; background: transparent; border-radius: 9px; padding: 8px 10px; font: 700 13.5px var(--f-ui); color: var(--muted); cursor: pointer; display: inline-flex; gap: 6px; align-items: center; justify-content: center; }
+.itabs button.on { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+.itabs b { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--amber); color: #fff; font-size: 11.5px; display: inline-grid; place-items: center; }
 @keyframes bump { 30% { transform: scale(1.08); } 100% { transform: none; } }
 .drawer-open .inbox { right: calc(var(--panel-w) + 32px); }
 #panel { bottom: 16px; transform: translateX(calc(100% + 40px)); visibility: hidden; transition: transform .32s cubic-bezier(.2, .8, .2, 1), visibility 0s .32s; }
@@ -733,7 +764,7 @@ details.team-ref > div { display: flex; flex-direction: column; gap: 20px; }
       </div>
       <span id="conn" class="conn" hidden></span>
     </div>
-    <button class="inbox" id="inbox" aria-label="需要你處理的事"><span class="n" id="inboxN">0</span><span class="txt" id="inboxT">沒有待辦</span></button>
+    <button class="inbox" id="inbox" aria-label="提醒和待辦"><span class="n" id="inboxN">0</span><span class="txt" id="inboxT">提醒</span></button>
     <div id="toasts" aria-live="polite"></div>
     <div class="dock" id="dock" role="toolbar" aria-label="工具列">
       <button class="dk pri" id="dReq" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>發布需求</button>
@@ -743,6 +774,8 @@ details.team-ref > div { display: flex; flex-direction: column; gap: 20px; }
       <button class="dk" id="dAuto" hidden>自動</button>
       <button class="dk" id="dGoals" hidden>目標</button>
       <button class="dk" id="dArchive" hidden>紀錄</button>
+      <button class="dk" id="dCal" hidden title="行事曆：部門工作、例行工作、發文排程、會議、提醒">行事曆</button>
+      <button class="dk" id="dMng" hidden title="管理：每個部門的狀況、例行工作、發文">管理</button>
       <span class="dsep"></span>
       <button class="dk ic" id="zplay" aria-label="暫停模擬"></button>
       <button class="dk ic" id="zspeed" aria-label="切換模擬速度" style="font-size:12px">1×</button>
@@ -784,6 +817,8 @@ const DEPT = {
   release:  { name: '頂樓發布台', sub: '上線', wall: '#d6cdf0', ink: '#6e5aa8', icon: 'rocket' },
 };
 const DEPT_ORDER = ['research', 'design', 'dev', 'test'];
+// 主題模組（public/theme/theme.js）的掛接點：換房間、家具、座位、每幀更新
+const HOOK = window.__towerHooks ||= {};
 const NAMES = ['阿哲','小芸','志明','佳穎','子豪','怡君','冠宇','雅婷','柏翰','詩涵','宗翰','品妤','承恩','宜蓁','彥廷','欣妤','家豪','郁婷','俊傑','思妤','Kai','Momo','Leo','Nina','Ray','Ivy','Sam','Zoe','阿凱','小婕','明哲','芷晴'];
 const SKIN = ['#f2cfb3', '#e3b48f', '#c98f66', '#8f5f40', '#f6dccb'];
 const HAIR = ['#2c2522', '#4b3428', '#8c5e33', '#1f1f24', '#cfa565', '#7b4a3a'];
@@ -859,9 +894,11 @@ const nextName = () => NAMES[nameI++ % NAMES.length];
 
 /* ================= renderer ================= */
 const stage = document.getElementById('stage'), ov = document.getElementById('ov'), pbody = document.getElementById('pbody');
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-const MAX_DPR = Math.min(window.devicePixelRatio || 1, 2);
-let dpr = Math.min(MAX_DPR, 1.75);
+// 手機、平板、記憶體小的電腦：畫質降一點（不抗鋸齒、解析度上限低、陰影圖小、一秒 30 格），手機才不會閃退
+const LOWEND = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && matchMedia('(pointer: coarse)').matches) || (navigator.deviceMemory || 8) <= 4;
+const renderer = new THREE.WebGLRenderer({ antialias: !LOWEND, alpha: true, powerPreference: 'high-performance' });
+const MAX_DPR = Math.min(window.devicePixelRatio || 1, LOWEND ? 1.5 : 2);
+let dpr = Math.min(MAX_DPR, LOWEND ? 1 : 1.5);
 renderer.setPixelRatio(dpr);
 renderer.setClearColor(0x000000, 0);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -876,7 +913,7 @@ scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture
 pmrem.dispose();
 const hemi = new THREE.HemisphereLight(0xfff8ee, 0xc9bba8, 0.42); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff1dc, 2.3);
-sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.radius = 4;
+sun.castShadow = true; sun.shadow.mapSize.setScalar(LOWEND ? 1024 : 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.radius = 4;
 scene.add(sun, sun.target);
 const fill = new THREE.DirectionalLight(0xdfe8ff, 0.45); fill.position.set(14, 5, 12); scene.add(fill);
 const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 400);
@@ -911,18 +948,21 @@ function G(kind, a, b, c, r) {
   const k = kind + a + '_' + b + '_' + c + '_' + r;
   if (geoCache[k]) return geoCache[k];
   let g;
-  if (kind === 'rb') g = new RoundedBoxGeometry(a, b, c, 2, Math.min(r, a / 2 - 0.001, b / 2 - 0.001, c / 2 - 0.001));
-  else if (kind === 'b') g = new THREE.BoxGeometry(a, b, c);
-  else if (kind === 'cy') g = new THREE.CylinderGeometry(a, b, c, 14);
-  else if (kind === 'sp') g = new THREE.SphereGeometry(a, 14, 10);
+  // 效能：圓角一段（一個方塊 108 面，原本兩段 300 面；整棟有幾千個），圓柱、球也少切幾刀
+  if (kind === 'rb' && r > 0.015) g = new RoundedBoxGeometry(a, b, c, 1, Math.min(r, a / 2 - 0.001, b / 2 - 0.001, c / 2 - 0.001));
+  else if (kind === 'b' || kind === 'rb') g = new THREE.BoxGeometry(a, b, c); // 圓角小到看不出來的直接用方塊
+  else if (kind === 'cy') g = new THREE.CylinderGeometry(a, b, c, 12);
+  else if (kind === 'sp') g = new THREE.SphereGeometry(a, 12, 8);
   else if (kind === 'pl') g = new THREE.PlaneGeometry(a, b);
   if (g.index) g = g.toNonIndexed();
   return (geoCache[k] = g);
 }
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
+// dry：只算位置（房間、座位、螢幕、標籤照算），不產生網格。沒在看的大樓用這個，省記憶體（一棟上百 MB）和開頁時間
 class Builder {
-  constructor() { this.buckets = new Map(); }
+  constructor(dry) { this.buckets = new Map(); this.dry = !!dry; }
   add(geo, material, x, y, z, ry = 0, sx = 1, sy = 1, sz = 1, rx = 0, rz = 0) {
+    if (this.dry) return;
     _e.set(rx, ry, rz); _q.setFromEuler(_e); _m.compose(_p.set(x, y, z), _q, _s.set(sx, sy, sz));
     const g = geo.clone().applyMatrix4(_m);
     if (!this.buckets.has(material)) this.buckets.set(material, []);
@@ -931,6 +971,7 @@ class Builder {
   rb(w, h, d, r, m, x, y, z) { this.add(G('rb', w, h, d, r), m, x, y, z); }
   bx(w, h, d, m, x, y, z) { this.add(G('b', w, h, d, 0), m, x, y, z); }
   build(group) {
+    if (this.dry) return;
     for (const [m, list] of this.buckets) {
       const g = mergeGeometries(list, false); list.forEach(x => x.dispose());
       const mesh = new THREE.Mesh(g, m);
@@ -944,8 +985,9 @@ class Builder {
 const isDept = r => !!(DEPT[r.type] && DEPT[r.type].dept);
 const wFor = n => Math.min(3, Math.max(1, Math.ceil(n / 2)));
 function rx(r) { const w = r.w * U; return r.side === 'L' ? { x0: -E / 2 - w, x1: -E / 2 } : { x0: E / 2, x1: E / 2 + w }; }
-const slots = r => r.type === 'lobby' ? 1 : isDept(r) ? r.w * 2 : 0;
+const slots = r => HOOK.slots?.(r) ?? (r.type === 'lobby' ? 1 : isDept(r) ? r.w * 2 : 0);
 function slotX(r, i) {
+  const hx = HOOK.slotX?.(r, i); if (hx != null) return hx; // 主題的座位間距
   const { x0, x1 } = rx(r), n = slots(r);
   if (r.type === 'lobby') return (x0 + x1) / 2 + 1.0;
   const a = r.side === 'L' ? x0 + 1.45 : x0 + 0.3, b = r.side === 'L' ? x1 - 0.3 : x1 - 1.45;
@@ -1011,9 +1053,12 @@ function colorFor(model, n, ctx) {
 const PROP_GEO = { folder: new THREE.BoxGeometry(0.2, 0.26, 0.03), cup: new THREE.CylinderGeometry(0.045, 0.04, 0.1, 12) };
 const HIT_GEO = new THREE.BoxGeometry(0.7, 1.6, 0.7), HIT_MAT = new THREE.MeshBasicMaterial({ visible: false });
 function makeCharacter(a) {
-  const keys = Object.keys(MODELS), md = MODELS[keys[a.id % keys.length]];
+  const keys = Object.keys(MODELS);
+  // a.base：第一次蓋時決定的樣子（換裝「恢復預設」回到這裡）；a.look：換裝選的（體型、上衣、褲子、膚色、髮色），沒選的照預設
+  a.base ||= { model: keys[a.id % keys.length], top: DEPT[a.room.type].top || '#6c6a75', pants: pick(PANTS), skin: pick(SKIN), hair: pick(HAIR) };
+  const lk = { ...a.base, ...(a.look || {}) }, md = MODELS[lk.model] || MODELS[a.base.model];
   const obj = SkeletonUtils.clone(md.root);
-  const ctx = { top: DEPT[a.room.type].top || '#6c6a75', pants: pick(PANTS), skin: pick(SKIN), hair: pick(HAIR) };
+  const ctx = { top: lk.top, pants: lk.pants, skin: lk.skin, hair: lk.hair };
   const pal = md.slots.map((n, i) => { const c = colorFor(md.name, n, ctx); return c ? new THREE.Color(c) : md.orig[i].clone(); });
   while (pal.length < 12) pal.push(new THREE.Color());
   const cm = new THREE.MeshStandardMaterial({ roughness: 0.78, metalness: 0, envMapIntensity: 0.5 });
@@ -1201,10 +1246,12 @@ function makeBuilding(name, counts, deptIds) {
   return b;
 }
 function tree(B, x, z, y, s) {
+  if (HOOK.tree?.(x, z, y, s)) return; // 主題：換成精細的樹
   const r = hh(x, z), kinds = ['tree_oak', 'tree_default', 'tree_detailed', 'tree_fat'];
   prop(B, kinds[Math.floor(r * 4)], x, y, z, { h: 3.1 * s, ry: r * 6.28, col: { leafsGreen: GREENS[Math.floor(hh(z, x) * 4)] } });
 }
 function plant(B, x, y, z, s = 1) {
+  if (HOOK.plant?.(x, y, z, s)) return; // 主題：換成精細的盆栽
   prop(B, 'pottedPlant', x, y, z, { h: 1.0 * s, ry: hh(x, z) * 6.28, col: { woodDark: '#e7dccb', wood: '#d9cbb7' } });
 }
 const noteMat = c => mat('note' + c, c);
@@ -1213,10 +1260,11 @@ function buildStructure(b) {
   if (b.struct) { b.root.remove(b.struct); b.struct.traverse(o => { if (o.isMesh && (o.userData.merged || o.isInstancedMesh || o.userData.own)) { o.geometry !== screenGeo && o.geometry !== ledGeo && o.geometry.dispose(); if (o.isInstancedMesh || o.userData.own) o.material.dispose(); } }); }
   b.labels.forEach(l => l.el.remove()); b.labels = [];
   b.pick.forEach(p => p.geometry.dispose()); b.pick = [];
-  const g = new THREE.Group(), B = new Builder(), screens = [], leds = [];
+  const dry = b !== cur(); b.structDry = dry; // 沒在看的大樓只算位置；切過去時 tick 會補建（ensureBuilt）
+  const g = new THREE.Group(), B = new Builder(dry), screens = [], leds = [];
   let minX = -E / 2, maxX = E / 2;
   for (const r of b.rooms) {
-    if (isDept(r)) r.w = wFor(r.agents.length);
+    if (isDept(r)) r.w = HOOK.roomW?.(r) ?? wFor(r.agents.length);
     const { x0, x1 } = rx(r), yb = r.floor * H, w = x1 - x0, cx = (x0 + x1) / 2, y = yb + SLAB;
     minX = Math.min(minX, x0); maxX = Math.max(maxX, x1);
     B.rb(w + 0.24, SLAB, D + 0.24, 0.07, MAT.arch(), cx, yb + SLAB / 2, 0);
@@ -1240,7 +1288,9 @@ function buildStructure(b) {
     B.add(G('pl', H - SLAB - 0.18, 0.55, 0, 0), aoMat, x1 - 0.275, y + (H - SLAB - 0.18) / 2, -D / 2 + 0.013, 0, 1, 1, 1, 0, Math.PI / 2);
     r.screenIdx = [];
     for (let i = 0; i < slots(r); i++) {
-      const sx = slotX(r, i), top = y + prop(B, 'desk', sx, y, DESK_Z, { s: 1.8, ry: 0 });
+      const sx = slotX(r, i), kd = HOOK.desk?.(B, r, i, sx, y);
+      if (kd) { r.screenIdx[i] = screens.length; screens.push({ ...kd, r, slot: i }); continue; }
+      const top = y + prop(B, 'desk', sx, y, DESK_Z, { s: 1.8, ry: 0 });
       const mx = sx + 0.24, mz = DESK_Z - 0.28;
       B.bx(0.06, 0.2, 0.06, MAT.dark(), mx, top + 0.1, mz);
       B.rb(0.22, 0.02, 0.16, 0.01, MAT.dark(), mx, top + 0.01, mz);
@@ -1255,7 +1305,7 @@ function buildStructure(b) {
       B.add(G('pl', 1.6, 1.3, 0, 0), blobMat, sx, y + 0.026, DESK_Z + 0.3, 0, 1, 1, 1, -Math.PI / 2);
     }
     const px = propX(r), dir = r.side === 'L' ? 1 : -1;
-    switch (DEPT[r.type].style || r.type) {
+    if (!HOOK.room?.(B, r, { x0, x1, y, yb, w, cx, px, dir })) switch (DEPT[r.type].style || r.type) {
       case 'research': {
         for (const sxo of [-0.53, 0.53]) B.bx(0.045, 2.15, 0.44, mat('k#dcbf96', '#dcbf96', { roughness: 0.8 }), px + sxo, y + 1.075, -D / 2 + 0.25);
         B.bx(1.1, 0.045, 0.44, mat('k#dcbf96', '#dcbf96', { roughness: 0.8 }), px, y + 2.13, -D / 2 + 0.25);
@@ -1353,7 +1403,7 @@ function buildStructure(b) {
   const rel = b.rooms.find(r => r.type === 'release'), rr = rx(rel);
   B.rb(rr.x1 - rr.x0 + 0.34, 0.26, D + 0.34, 0.08, MAT.arch(), (rr.x0 + rr.x1) / 2, top + 0.13, 0);
   plant(B, rr.x0 + 0.6, top + 0.26, 0.6, 1.1); tree(B, rr.x0 + 1.5, -0.6, top + 0.26, 0.75); plant(B, rr.x1 - 0.7, top + 0.26, 0.9, 0.9);
-  const topR = b.rooms.filter(r => r.side === 'R' && isDept(r)).sort((a, c) => c.floor - a.floor)[0], dr = rx(topR), RY = (topR.floor + 1) * H;
+  const topR = HOOK.roofR?.(b) || b.rooms.filter(r => r.side === 'R' && isDept(r)).sort((a, c) => c.floor - a.floor)[0], dr = rx(topR), RY = (topR.floor + 1) * H;
   B.rb(dr.x1 - dr.x0 - 0.4, 0.5, 0.12, 0.04, MAT.arch(), (dr.x0 + dr.x1) / 2 + 0.2, RY + 0.25, D / 2 - 0.05);
   plant(B, dr.x1 - 0.6, RY, -0.8, 1.2); tree(B, dr.x1 - 1.6, -0.9, RY, 0.7);
   plant(B, (dr.x0 + dr.x1) / 2 - 0.4, RY, -0.9, 1.0); prop(B, 'lampRoundFloor', (dr.x0 + dr.x1) / 2 + 0.6, RY, -1.0, { h: 1.5 });
@@ -1373,6 +1423,7 @@ function buildStructure(b) {
     if (x > lob.x0 - 0.2 && x < lng.x1 + 0.2) continue;
     const r1 = hh(x, 1.7), z = 0.9 + hh(x, 3.1) * (gz1 - 1.2);
     const kind = r1 < 0.28 ? 'plant_bushLarge' : r1 < 0.45 ? 'plant_bush' : r1 < 0.58 ? 'flower_yellowA' : r1 < 0.7 ? 'flower_redA' : r1 < 0.8 ? 'flower_purpleA' : r1 < 0.93 ? 'grass_large' : 'rock_smallA';
+    if (HOOK.scatter?.(kind, x, z)) continue; // 主題：換成精細的草叢、花、石頭
     prop(B, kind, x, 0, z, { s: kind.startsWith('plant') ? 2.2 : 2.6, ry: hh(z, x) * 6.28, col: { grass: GREENS[Math.floor(hh(x, z) * 4)] } });
   }
   B.build(g);
@@ -1380,7 +1431,7 @@ function buildStructure(b) {
   const sgs = screens.map((sc, i) => {
     const pg = new THREE.PlaneGeometry(sc.w || 0.44, sc.h || 0.26).toNonIndexed(), uv = pg.attributes.uv, colI = i % ACOLS, rowI = Math.floor(i / ACOLS);
     for (let k = 0; k < uv.count; k++) uv.setXY(k, (colI * TW + uv.getX(k) * TW) / atlas.width, 1 - (rowI * TH + (1 - uv.getY(k)) * TH) / atlas.height);
-    return pg.translate(sc.x, sc.y, sc.z);
+    return pg.rotateY(sc.ry || 0).translate(sc.x, sc.y, sc.z); // 主題：螢幕可以斜放
   });
   if (sgs.length) { b.screenMesh = new THREE.Mesh(mergeGeometries(sgs, false), screenMat); sgs.forEach(x => x.dispose()); b.screenMesh.userData.merged = true; g.add(b.screenMesh); }
   b.screenSlots = screens; b.tileSt = []; b.atlasDirty = true;
@@ -1403,6 +1454,7 @@ function buildStructure(b) {
   relSync(b);
   b.bounds = { minX: gx0 - 0.3, maxX: gx1 + 0.3, minY: gy0 - 0.3, maxY: top + 2.0 };
   b.core = { minX: minX - 0.5, maxX: maxX + 0.5, minY: gy0 - 0.3, maxY: top + 2.0 };
+  HOOK.built?.(b, g);
   b.struct = g; b.root.add(g);
   const vis = b === cur(); b.labels.forEach(l => l.el.style.display = vis ? '' : 'none');
   if (vis) updateShadowCam(b);
@@ -1420,13 +1472,13 @@ function addAgent(b, r, instant) {
   const a = { id: ++agentId, name: nextName(), room: r, b, x: 0, z: 0, y: 0, floor: r.floor, rot: 0, faceT: 0, steps: [], act: 'idle', anim: 'idle', text: '',
     log: [], pm: r.type === 'lobby', carry: null, waiting: false, req: '', decision: null, inLift: false, wantWait: false };
   r.agents.push(a); b.agents.push(a);
-  a.ch = makeCharacter(a); b.agentG.add(a.ch.holder);
+  a.ch = (HOOK.char || makeCharacter)(a); b.agentG.add(a.ch.holder);
   const tag = document.createElement('div'); tag.className = 'tag'; tag.style.setProperty('--i', DEPT[r.type].ink);
   tag.innerHTML = '<div class="bub none"></div><div class="tname"></div>';
   tag.lastChild.textContent = a.name; ov.appendChild(tag);
   a.tag = tag; a.bub = tag.firstChild; tag.style.display = b === cur() ? '' : 'none';
   if (instant) {
-    a.x = slotX(r, r.agents.length - 1) - 0.32; a.z = CHAIR_Z; a.y = floorY(r.floor);
+    a.x = slotX(r, r.agents.length - 1) - 0.32; a.z = HOOK.seat?.(a)?.z() ?? CHAIR_Z; a.y = floorY(r.floor);
     a.steps.push(doStep(a, r, 'idle', R(0.3, 3), '', 'desk'));
   } else {
     const lob = b.rooms.find(x => x.type === 'lobby');
@@ -1437,10 +1489,11 @@ function addAgent(b, r, instant) {
   return a;
 }
 function anchor(a, room, spot) {
-  if (spot === 'desk') return { x: () => deskX(a), z: () => CHAIR_Z, face: () => SEAT_FACE };
+  if (spot === 'desk') return HOOK.seat?.(a) || { x: () => deskX(a), z: () => CHAIR_Z, face: () => SEAT_FACE }; // 主題：坐在桌子後面、面向鏡頭
   if (spot === 'prop') { const j = R(-0.18, 0.18); return { x: () => propX(room) + j, z: () => -0.85, face: () => Math.PI }; }
   if (spot === 'lounge') { const jx = R(-0.8, 0.4), jz = R(0.1, 0.8), f = R(-0.4, 0.4); return { x: () => (rx(room).x0 + rx(room).x1) / 2 + jx, z: () => jz, face: () => f }; }
   if (spot === 'center') { const jx = R(-0.6, 0.6); return { x: () => (rx(room).x0 + rx(room).x1) / 2 + jx, z: () => 0.2, face: () => 0 }; }
+  const hk = HOOK.nearAgent?.(a, room, spot.agent); if (hk) return hk; // 主題：對方坐在桌子後面時站到桌子側邊
   const t = spot.agent, here = () => t.floor === room.floor && !t.inLift, cx = () => (rx(room).x0 + rx(room).x1) / 2;
   return { x: () => here() ? t.x + (t.x > a.x ? -0.75 : 0.75) : cx(), z: () => here() ? Math.min(0.8, t.z + 0.4) : 0.2, face: () => !here() ? 0 : (t.x > a.x ? Math.PI / 2 : -Math.PI / 2) };
 }
@@ -1460,6 +1513,7 @@ const BREAK_GAP_AGENT = 8 * 60000, BREAK_GAP_TOWER = 60000;
 function canBreak(a) { const n = Date.now(); return n - (a.lastBreak || 0) >= BREAK_GAP_AGENT && n - (a.b.lastBreak || 0) >= BREAK_GAP_TOWER; }
 function goBreak(a, text, dur) {
   a.lastBreak = a.b.lastBreak = Date.now();
+  if (HOOK.goBreak?.(a, text, dur)) return; // 主題：上班想休息只在座位發呆
   const lg = a.b.rooms.find(x => x.type === 'lounge');
   a.steps.push(doStep(a, lg, 'coffee', dur, text, 'lounge', '去倒咖啡', { log: false }));
 }
@@ -1527,7 +1581,7 @@ function updAgent(a, dt) {
       if (moveTo(a, tx, tz, dt)) { s.arrived = true; a.act = s.act; a.text = s.text; if (s.text && s.log !== false && s.act !== 'wait' && s.act !== 'idle') log(a, s.text); s.onArrive && s.onArrive(); }
     } else {
       a.act = s.act; a.text = s.text;
-      if (Math.hypot(tx - a.x, tz - a.z) > 0.15) moveTo(a, tx, tz, dt); else { a.anim = s.act; const seatedWait = s.act === 'wait' && isBusy(a); a.faceT = (s.act === 'wait' && !seatedWait) || s.act === 'cheer' ? 0.25 : s.face(); if (s.spot === 'desk' && (SIT_ACTS.has(s.act) || seatedWait)) a.sitT = 1; }
+      if (Math.hypot(tx - a.x, tz - a.z) > 0.15) moveTo(a, tx, tz, dt); else { a.anim = s.act; const seatedWait = s.act === 'wait' && isBusy(a); a.faceT = (s.act === 'wait' && !seatedWait) || s.act === 'cheer' ? 0.25 : s.face(); if (s.spot === 'desk' && (SIT_ACTS.has(s.act) || seatedWait)) a.sitT = 1; else if (HOOK.sitAt?.(a, s)) a.sitT = 1; }
       if (s.act === 'wait') {
         if (a.decision !== null) {
           const ok = a.decision; a.waiting = false; a.decision = null; a.steps.shift();
@@ -1583,13 +1637,13 @@ function animate(b, dt) {
     if (dt > 0) a.sit = THREE.MathUtils.damp(a.sit || 0, a.sitT || 0, 9, dt);
     else if (Math.abs((a.sit || 0) - (a.sitT || 0)) > 0.9) a.sit = a.sitT || 0;
     unsit(c); // undo last frame's seated offset BEFORE the mixer: it skips bones whose animated value didn't change
-    setClip(a, a.sit > 0.05 ? 'Idle' : a.anim === 'walk' ? 'Walk' : (a.anim === 'wait' || a.anim === 'cheer') ? 'Wave' : WORK.has(a.anim) ? 'Interact' : 'Idle');
+    setClip(a, HOOK.clip?.(a) || (a.sit > 0.05 ? 'Idle' : a.anim === 'walk' ? 'Walk' : (a.anim === 'wait' || a.anim === 'cheer') ? 'Wave' : WORK.has(a.anim) ? 'Interact' : 'Idle'));
     blendClips(c, dt);
     c.mixer.update(dt);
     let d = a.faceT - a.rot; d = ((d + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
     a.rot += d * Math.min(1, dt * 9);
-    c.holder.position.set(a.x, a.y - (c.hipY - SEAT_Y) * (a.sit || 0), a.z - 0.04 * (a.sit || 0)); c.holder.rotation.y = a.rot;
-    if (a.sit > 0.01) applySit(c, a.sit, a.anim, T + a.id, dt);
+    c.holder.position.set(a.x, a.y - (c.hipY - (HOOK.seatY?.(a) ?? SEAT_Y)) * (a.sit || 0), a.z - 0.04 * (a.sit || 0)); c.holder.rotation.y = a.rot;
+    if (a.sit > 0.01) applySit(c, a.sit, HOOK.sitAnim?.(a) || a.anim, T + a.id, dt);
     if (c.props.folder) { c.props.folder.visible = !!a.carry; c.props.cup.visible = a.anim === 'coffee'; }
     tmpM.makeTranslation(a.x, a.y + 0.012, a.z); b.blobs.setMatrixAt(bi++, tmpM);
   }
@@ -1630,11 +1684,13 @@ function scrState(a) {
   if (!a) return 'off';
   if (a.waiting) return 'wait';
   if (!atDeskOf(a)) return 'away';
+  const hs = HOOK.scrState?.(a); if (hs) return hs; // 主題：閒著在玩遊戲
   if (a.anim === 'type') return a.pm ? 'board' : DEPT[a.room.type].style === 'design' ? 'design' : 'edit';
   return { run: 'term', web: 'web', read: 'doc', cheer: 'done' }[a.anim] || 'idle';
 }
 const SCR_LABEL = { off: '空位', away: '離開座位', idle: '待命', edit: '程式編輯器', term: '終端機', web: '瀏覽器', doc: '文件', design: '設計工具', board: '需求看板', wait: '等待授權', done: '完成' };
 function drawScreen(c, w, h, a, st, t, big) {
+  if (HOOK.screen?.(c, w, h, a, st, t, big)) return; // 主題：自己畫（遊戲畫面）
   const id = a ? a.id : 0, ink = a ? DEPT[a.room.type].ink : '#666', wall = a ? DEPT[a.room.type].wall : '#ccc', s = h / 76, W = w / s;
   const box = (x, y, bw, bh, col, r = 0) => { c.fillStyle = col; if (r) { c.beginPath(); c.roundRect(x * s, y * s, bw * s, bh * s, r * s); c.fill(); } else c.fillRect(x * s, y * s, bw * s, bh * s); };
   const txt = (str, x, y, size, col, weight = 500, mono = true) => { c.fillStyle = col; c.font = `${weight} ${size * s}px ${mono ? '"JetBrains Mono", ui-monospace, monospace' : '"Plus Jakarta Sans", "Noto Sans TC", sans-serif'}`; c.fillText(str, x * s, y * s); };
@@ -1779,6 +1835,7 @@ function applyCam() {
   const [w, h] = stageSize(), asp = w / h;
   const shift = panelOffset() / w * view.half * asp;
   cam.left = -view.half * asp; cam.right = view.half * asp; cam.top = view.half; cam.bottom = -view.half; cam.updateProjectionMatrix();
+  if (HOOK.cam?.(cam, view)) return; // 主題：聚焦模式的等角視角
   const cx = view.cx + shift;
   cam.position.set(cx, view.cy + Math.sin(TILT) * 60, Math.cos(TILT) * 60); cam.lookAt(cx, view.cy, 0);
 }
@@ -1827,6 +1884,7 @@ function castAt(px, py) {
   return hits.length ? { room: hits[0].object.userData.room } : {};
 }
 function pickAt(px, py) {
+  if (HOOK.pick?.(px, py)) return; // 主題：布置模式自己處理點擊
   const h = castAt(px, py); if (!h) return;
   if (h.agent) { select({ kind: 'agent', id: h.agent.id }, true); if (h.screen) openModal(h.agent.id); }
   else if (h.room) select({ kind: 'room', id: h.room.id }, true);
@@ -1978,6 +2036,7 @@ function applyTheme() {
   lampGlowMat.opacity = nightMode ? 0.5 : 0.12;
   cloudMat.color.set(nightMode ? '#39406e' : '#ffffff');
   for (const k in mats) if (k.startsWith('wall_')) mats[k].emissive.set(nightMode ? '#3a2a10' : '#000000');
+  HOOK.theme?.(nightMode);
   renderer.shadowMap.needsUpdate = true;
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
@@ -2020,12 +2079,35 @@ function openPermMenu() {
   document.getElementById('authMenu').hidden = true;
   if (!mnu.hidden) { mnu.hidden = true; return; }
   const m = AP.get(cur().sid)?.permMode || 'acceptEdits';
-  mnu.innerHTML = `<div class="pm-h">${esc(cur().name)} · 權限模式</div>` + PERMS.map(([k, n, d], i) => `<button data-perm="${k}" class="${k === m ? 'on' : ''}${k === 'bypassPermissions' ? ' danger' : ''}"><span><b>${n}</b><em>${d}</em></span><i>${k === m ? svg('check', 2.4) : i + 1}</i></button>`).join('') + '<div class="pm-f">規劃一律只能讀，不受這裡影響。</div>';
+  mnu.innerHTML = `<div class="pm-h">${esc(cur().name)} · 權限模式</div>` + PERMS.map(([k, n, d], i) => `<button data-perm="${k}" class="${k === m ? 'on' : ''}${k === 'bypassPermissions' ? ' danger' : ''}"><span><b>${n}</b><em>${d}</em></span><i>${k === m ? svg('check', 2.4) : i + 1}</i></button>`).join('') + '<div class="pm-f">規劃一律只能讀，不受這裡影響。</div>' + planReviewHTML() + deptPermHTML() + '<div class="pm-tune"><button class="btn" data-tune="health">團隊健檢</button><button class="btn" data-tune="cost">花費看板</button></div>';
   mnu.hidden = false;
+  const top = document.getElementById('dPerm').getBoundingClientRect().top; mnu.style.maxHeight = Math.max(240, top - 24) + 'px'; // 往上展開：不要超出畫面頂端
+}
+// 方案審查（擁有者 11-28）：每個部門「直接執行」（預設）或「必定審查」；交辦或追加時說「先給我看」「不用審」以那句話為準
+function planReviewHTML() {
+  const pr = AP.get(cur().sid)?.planReview || {}, ids = Object.keys(pr);
+  if (!ids.length) return '';
+  return `<div class="pm-h" style="margin-top:6px">方案審查</div><div class="prv">${ids.map(id => `<div class="prv-r"><span>${esc(DEPT[id]?.name || id)}</span><span class="autseg">${[['direct', '直接執行'], ['review', '必定審查']].map(([k, n]) => `<button class="${pr[id] === k ? 'on' : ''}" data-prv="${k}" data-dept="${id}">${n}</button>`).join('')}</span></div>`).join('')}</div><div class="pm-f">交辦或追加時說「先給我看」就會審、說「不用審」就直接做，以你講的為準。你要求修改的方案一律給你看。</div>`;
+}
+// 部門權限（團隊調校，lib/team-tune.mjs）：只讀／可寫檔／可跑指令（照整棟的權限模式）
+const DPERMS = [['read', '只讀'], ['write', '可寫檔'], ['full', '可跑指令']];
+function deptPermHTML() {
+  const dp = AP.get(cur().sid)?.deptPerm || {}, ids = Object.keys(dp);
+  if (!ids.length) return '';
+  return `<div class="pm-h" style="margin-top:6px">部門權限（執行時）</div><div class="prv">${ids.map(id => `<div class="prv-r"><span>${esc(DEPT[id]?.name || id)}</span><span class="autseg three">${DPERMS.map(([k, n]) => `<button class="${dp[id] === k ? 'on' : ''}" data-dpm="${k}" data-dept="${id}">${n}</button>`).join('')}</span></div>`).join('')}</div><div class="pm-f">只讀：執行時也不能改檔、不能跑指令。可寫檔：能改檔、不能跑指令。可跑指令：照上面的權限模式。</div>`;
+}
+async function setDeptPerm(dept, level) {
+  try { AP.set(cur().sid, await api(`/api/b/${cur().sid}/autopilot`, { deptPerm: { dept, level } })); notify(`${DEPT[dept]?.name || dept}：部門權限改成${DPERMS.find(x => x[0] === level)[1]}`, 'ok'); return true; } catch (er) { notify(er.message); return false; }
+}
+async function setPlanReview(dept, mode) {
+  try { AP.set(cur().sid, await api(`/api/b/${cur().sid}/autopilot`, { planReview: { dept, mode } })); notify(`${DEPT[dept]?.name || dept}：方案${mode === 'review' ? '必定審查' : '直接執行'}`); lastKey = ''; renderPanel(true); return true; } catch (er) { notify(er.message); return false; }
 }
 document.getElementById('dPerm').onclick = e => { e.stopPropagation(); openPermMenu(); };
 document.getElementById('permMenu').onclick = async e => {
   e.stopPropagation();
+  const pv = e.target.closest('[data-prv]'); if (pv) { if (await setPlanReview(pv.dataset.dept, pv.dataset.prv)) { const mnu = document.getElementById('permMenu'); mnu.hidden = true; openPermMenu(); } return; }
+  const dpv = e.target.closest('[data-dpm]'); if (dpv) { if (await setDeptPerm(dpv.dataset.dept, dpv.dataset.dpm)) { const mnu = document.getElementById('permMenu'); mnu.hidden = true; openPermMenu(); } return; }
+  const tn = e.target.closest('[data-tune]'); if (tn) { document.getElementById('permMenu').hidden = true; window.TUNE?.open(tn.dataset.tune); return; }
   const k = e.target.closest('[data-perm]')?.dataset.perm; if (!k) return;
   if (k === 'bypassPermissions' && !confirm('略過權限確認：各部門會直接執行所有動作，包括刪檔、執行任何指令，不再問你。\n每次執行前後仍會備份。確定要開啟嗎？')) return;
   document.getElementById('permMenu').hidden = true;
@@ -2037,23 +2119,81 @@ const AUTHS = [
   ['subscription', '訂閱登入', '用這台電腦上 Claude Code 的登入（Pro、Max 等方案），用量算在訂閱額度裡'],
   ['api', 'API 金鑰', '用 Anthropic API 金鑰，依實際用量計費'],
 ];
-let AUTH = { auth: 'subscription' };
+let AUTH = { auth: 'subscription', account: 'subscription', accounts: [] };
+const acctName = () => AUTH.accountName || (AUTHS.find(x => x[0] === AUTH.auth) || AUTHS[0])[1];
 function syncAuth() {
   const btn = document.getElementById('dAuth'); if (!btn) return;
-  const tx = '登入：' + (AUTHS.find(x => x[0] === AUTH.auth) || AUTHS[0])[1];
+  const tx = AUTH.authDown ? '登入失效' : '登入：' + acctName();
   if (btn._t !== tx) { btn.textContent = tx; btn._t = tx; }
-  btn.classList.toggle('warn', AUTH.auth === 'api' && !AUTH.apiKeySet);
+  btn.classList.toggle('warn', !!AUTH.authDown || (AUTH.auth === 'api' && !AUTH.apiKeySet));
+  let bar = document.getElementById('authBar'); // 登入失效：上方紅色橫條，登入好了自己消失
+  if (AUTH.authDown && !bar) { bar = document.createElement('div'); bar.id = 'authBar'; bar.setAttribute('role', 'alert'); bar.innerHTML = '<span></span><a target="_blank" rel="noopener">打開登入頁</a><input autocomplete="off" spellcheck="false" placeholder="頁面有給代碼就貼這裡"><button data-k="code">送出</button><button data-k="cancel">取消</button><button data-k="go">重新登入</button>';
+    bar.onclick = e => { e.stopPropagation(); const k = e.target.dataset?.k, inp = bar.querySelector('input'); if (k === 'go') relogin(); else if (k === 'cancel') loginSend({ cancel: true }); else if (k === 'code') { const c = inp.value.trim(); if (!c) return notify('請先貼上登入頁給的代碼'); inp.value = ''; loginSend({ code: c }); } };
+ document.body.append(bar); }
+  if (bar) {
+    bar.hidden = !AUTH.authDown;
+    const can = onHost();
+    if (AUTH.authDown) bar.querySelector('span').textContent = LOGIN ? LOGIN.text : `Claude 登入失效了（${new Date(AUTH.authDown.at).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' })} 發現），部門和排程先停著${can ? '' : '。請到主機的大樓網頁重新登入'}`;
+    const q = x => bar.querySelector(x), re = LOGIN && LOGIN.account === (AUTH.account || 'subscription'); // 電競主題沒有工具列：貼代碼、開登入頁都直接放在橫條上
+    q('[data-k=go]').hidden = !can || !!LOGIN; q('[data-k=code]').hidden = q('[data-k=cancel]').hidden = q('input').hidden = !can || !re;
+    q('a').hidden = !can || !re || !LOGIN.url; if (re && LOGIN.url) q('a').href = LOGIN.url;
+  }
 }
-function openAuthMenu(keep) {
+function openAuthMenu(keep, keepInputs) {
   const mnu = document.getElementById('authMenu');
   if (!mnu.hidden && !keep) { mnu.hidden = true; return; }
+  const kept = keepInputs ? Object.fromEntries([...mnu.querySelectorAll('input[id]')].map(el => [el.id, el.value])) : {};
   document.getElementById('permMenu').hidden = true;
   const src = AUTH.apiKeySource === 'env' ? '來自環境變數 ANTHROPIC_API_KEY' : '存在這台電腦';
   const keyNote = AUTH.apiKeySet ? `目前的金鑰：${esc(AUTH.apiKeyHint)}（${src}）` : '還沒有設定金鑰';
-  mnu.innerHTML = `<div class="pm-h">Claude 的登入方式</div>` + AUTHS.map(([k, n, d], i) => `<button data-auth="${k}" class="${k === AUTH.auth ? 'on' : ''}"><span><b>${n}</b><em>${d}</em></span><i>${k === AUTH.auth ? svg('check', 2.4) : i + 1}</i></button>`).join('')
+  const on = AUTH.account || AUTH.auth, accts = AUTH.accounts || [];
+  mnu.innerHTML = `<div class="pm-h">Claude 帳號</div>` + AUTHS.map(([k, n, d], i) => `<button data-auth="${k}" class="${k === on ? 'on' : ''}"><span><b>${n}</b><em>${d}</em></span><i>${k === on ? svg('check', 2.4) : i + 1}</i></button>`).join('')
+    + accts.map((a, i) => `<div class="pm-acct"><button data-auth="${esc(a.id)}" class="${a.id === on ? 'on' : ''}"><span><b>${esc(a.name)}</b><em>${a.kind === 'api' ? 'API 金鑰' : '訂閱帳號'} ${esc(a.hint)}</em></span><i>${a.id === on ? svg('check', 2.4) : AUTHS.length + i + 1}</i></button><button class="pm-x" data-acctdel="${esc(a.id)}" title="移除這個帳號" aria-label="移除 ${esc(a.name)}">×</button></div>`).join('')
     + `<div class="pm-key"><label for="authKey">API 金鑰</label><div class="pm-row"><input id="authKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…"><button class="btn" data-authsave>儲存並使用</button></div><em>${keyNote}${AUTH.apiKeySource === 'local' ? ' · <a href="#" data-authclear>刪除</a>' : ''}</em></div>`
-    + `<div class="pm-f">${AUTH.engine === 'mock' ? '目前是模擬模式，不會真的呼叫 Claude。' : ''}金鑰只存在這台電腦，不會進版本控制。第一次設定請看 <a href="#" data-authguide>登入指引</a>。</div>`;
+    + (LOGIN || AUTH.auth === 'api' || accts.find(a => a.id === on && /^…/.test(a.hint)) ? '' : `<div class="pm-key"><label>${AUTH.authDown ? '登入失效了' : '重新登入'}</label><div class="pm-row"><button class="btn${AUTH.authDown ? ' pri' : ''}" data-relogin>重新登入「${esc(acctName())}」</button></div><em>會打開 Claude 登入頁，請用原本的帳號登入。</em></div>`)
+    + `<div class="pm-key"><label for="acctName">新增帳號</label><input id="acctName" maxlength="24" autocomplete="off" placeholder="名字，例如：小明的 Max">`
+    + (LOGIN ? `<em>${esc(LOGIN.text)}${LOGIN.url ? `。登入頁沒打開的話，<a class="pm-link" href="${esc(LOGIN.url)}" target="_blank" rel="noopener">點這裡開啟</a>` : ''}</em><div class="pm-row"><input id="loginCode" autocomplete="off" spellcheck="false" placeholder="登入後頁面若給一組代碼，貼在這裡"><button class="btn" data-logincode>送出</button></div><div class="pm-row"><button class="btn" data-logincancel>取消登入</button></div>`
+      : `<div class="pm-row"><button class="btn pri" data-acctlogin>用 Claude 登入</button></div><em>會打開 Claude 登入頁，用要新增的帳號登入，就和平常登入 Claude Code 一樣。</em>`)
+    + `<em>或貼上 <code>claude setup-token</code> 產生的權杖、API 金鑰：</em><div class="pm-row"><input id="acctSecret" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-oat…（或 API 金鑰）"><button class="btn" data-acctadd>驗證並使用</button></div><em>換帳號後，進行中的工作會開新對話，帶著之前的紀錄接手。</em></div>`
+    + `<div class="pm-f">${AUTH.engine === 'mock' ? '目前是模擬模式，不會真的呼叫 Claude。' : ''}金鑰、權杖和登入資料只存在這台電腦，不會進版本控制。第一次設定請看 <a href="#" data-authguide>登入指引</a>。</div>`;
+  for (const [id, v] of Object.entries(kept)) { const el = document.getElementById(id); if (el) el.value = v; }
   mnu.hidden = false;
+}
+// 用 Claude 登入頁新增帳號：大樓在背景跑 claude auth login，這裡每兩秒看一次進度
+let LOGIN = null, loginTimer = null;
+function loginShow(j) {
+  const was = LOGIN && LOGIN.status + LOGIN.url + LOGIN.text;
+  LOGIN = j.status === 'waiting' ? j : null; syncAuth();
+  if (j.status !== 'waiting') { clearInterval(loginTimer); loginTimer = null; notify(j.text, j.status === 'done' ? 'ok' : undefined); }
+  if (j.account === 'subscription') GDS.subscription = j.status === 'waiting' ? null : { ok: j.status === 'done', text: j.text };
+  if (was !== (LOGIN && LOGIN.status + LOGIN.url + LOGIN.text)) renderGuide();
+  const mnu = document.getElementById('authMenu');
+  if (!mnu.hidden && was !== (LOGIN && LOGIN.status + LOGIN.url + LOGIN.text)) openAuthMenu(true, true);
+}
+async function loginStart(btn) {
+  const name = document.getElementById('acctName')?.value.trim();
+  if (!name) { notify('請幫這個帳號取個名字'); document.getElementById('acctName')?.focus(); return; }
+  btn.disabled = true;
+  try {
+    loginShow(await api('/api/auth/login', { name }));
+    loginTimer = setInterval(async () => { try { loginShow(await api('/api/auth/login/' + LOGIN.id)); } catch {} }, 2000);
+  } catch (er) { notify(er.message); btn.disabled = false; }
+}
+const onHost = () => ['localhost', '127.0.0.1'].includes(location.hostname); // 登入只能在主機做（遠端入口不開放）
+async function relogin(account = AUTH.account || 'subscription') { // 重新登入目前的帳號：打開 Claude 登入頁，這裡每兩秒看一次進度
+  try {
+    loginShow(await api('/api/auth/login', { account }));
+    clearInterval(loginTimer); loginTimer = setInterval(async () => { try { if (LOGIN) loginShow(await api('/api/auth/login/' + LOGIN.id)); } catch {} }, 2000);
+  } catch (er) { notify(er.message); }
+}
+async function loginSend(body) { if (LOGIN) try { loginShow(await api('/api/auth/login/' + LOGIN.id, body)); } catch (er) { notify(er.message); } }
+async function addAccount(btn) {
+  const name = document.getElementById('acctName')?.value.trim(), secret = document.getElementById('acctSecret')?.value.trim();
+  if (!name) { notify('請幫這個帳號取個名字'); document.getElementById('acctName')?.focus(); return; }
+  if (!secret) { notify('請貼上權杖或 API 金鑰'); document.getElementById('acctSecret')?.focus(); return; }
+  btn.disabled = true; btn.textContent = '驗證中…';
+  try { AUTH = { ...AUTH, ...await api('/api/auth/accounts', { name, secret, use: true }) }; syncAuth(); openAuthMenu(true); notify('已新增並改用「' + name + '」', 'ok'); }
+  catch (er) { notify(er.message); btn.disabled = false; btn.textContent = '驗證並使用'; }
 }
 async function postAuth(body, msg) {
   try { AUTH = { ...AUTH, ...await api('/api/auth', body) }; syncAuth(); openAuthMenu(true); if (msg) notify(msg, 'ok'); } catch (er) { notify(er.message); }
@@ -2069,9 +2209,16 @@ document.getElementById('authMenu').onclick = e => {
   if (e.target.closest('[data-authguide]')) { e.preventDefault(); document.getElementById('authMenu').hidden = true; openGuide(); return; }
   if (e.target.closest('[data-authclear]')) { e.preventDefault(); if (confirm('刪除存在這台電腦的 API 金鑰？')) postAuth({ clearKey: true }, '已刪除金鑰'); return; }
   if (e.target.closest('[data-authsave]')) return saveAuthKey();
-  const k = e.target.closest('[data-auth]')?.dataset.auth; if (!k || k === AUTH.auth) return;
+  const add = e.target.closest('[data-acctadd]'); if (add) return addAccount(add);
+  if (e.target.closest('[data-relogin]')) { relogin().then(() => openAuthMenu(true)); return; }
+  const lg = e.target.closest('[data-acctlogin]'); if (lg) return loginStart(lg);
+  if (e.target.closest('[data-logincode]')) { const c = document.getElementById('loginCode')?.value.trim(); if (!c) { notify('請先貼上登入頁給的代碼'); return; } return loginSend({ code: c }); }
+  if (e.target.closest('[data-logincancel]')) return loginSend({ cancel: true });
+  const del = e.target.closest('[data-acctdel]')?.dataset.acctdel;
+  if (del) { const a = (AUTH.accounts || []).find(x => x.id === del); if (a && confirm(`移除「${a.name}」？存在這台電腦的登入資料會一起刪掉。`)) postAuth({ removeAccount: del }, '已移除「' + a.name + '」'); return; }
+  const k = e.target.closest('[data-auth]')?.dataset.auth; if (!k || k === (AUTH.account || AUTH.auth)) return;
   if (k === 'api' && !AUTH.apiKeySet) { notify('請先在下面貼上 API 金鑰，再按「儲存並使用」'); document.getElementById('authKey')?.focus(); return; }
-  postAuth({ mode: k }, '登入方式：' + AUTHS.find(x => x[0] === k)[1]);
+  postAuth({ account: k }, '改用：' + ((AUTH.accounts || []).find(x => x.id === k)?.name || AUTHS.find(x => x[0] === k)[1]));
 };
 
 /* ---------- 新增大樓 ---------- */
@@ -2084,7 +2231,7 @@ function newbHTML() {
   h += `<section class="nbform">
     <label class="lbl" for="nb-name">大樓名稱</label><input class="ginput" id="nb-name" maxlength="30" value="${esc(NBF.name)}" placeholder="例如：咖啡店官網">
     <label class="lbl" for="nb-dir">專案資料夾（選填）</label><input class="ginput" id="nb-dir" value="${esc(NBF.dir)}" placeholder="例如 C:\\projects\\coffee；不填就放在大樓的 workspaces 資料夾">
-    <label class="lbl" for="nb-brief">這個團隊要做什麼？</label><textarea id="nb-brief" rows="6" placeholder="例如：經營一間咖啡店的官網和社群。要有人做市場調查、設計菜單頁、寫網站程式，每週檢查網站有沒有壞掉。">${esc(NBF.brief)}</textarea>
+    <label class="lbl" for="nb-brief">這個團隊要做什麼？照你平常的工作流程寫</label><textarea id="nb-brief" rows="7" placeholder="例如：經營一間咖啡店的官網和社群。我每週會：找咖啡新聞和競品動態 → 寫 3 篇貼文 → 配圖 → 我看過才發；網站壞了要修。最花時間的是寫貼文。發文和改價格一定要我先看。">${esc(NBF.brief)}</textarea>
     <div class="row2" style="margin-top:12px"><button class="btn pri" data-act="nb-ai">${svg('rocket', 2)}讓 Claude Code 設計團隊</button><button class="btn" data-act="nb-basic">先用基本四個部門</button></div>
     <p class="sub">設計時 Claude Code 只會讀專案、不會修改檔案，大約一到三分鐘，用量算在目前的登入方式（${esc((AUTHS.find(x => x[0] === AUTH.auth) || AUTHS[0])[1])}）。專案裡已經有的檔案不會被覆蓋。「基本四個部門」是研究、設計、開發、測試，不呼叫 Claude。</p></section>`;
   if (jobs.length) h += `<section><h3>設計進度</h3>` + jobs.map(j => `<div class="nbjob ${j.status}"><div class="k">${esc(j.name)} · ${{ designing: '設計中…', done: '完成', error: '沒有成功' }[j.status] || ''}</div>`
@@ -2130,10 +2277,12 @@ function guideHTML() {
       <div class="gd-card ${pick === 'subscription' ? 'on' : ''}" data-gdpick="subscription"><h3>訂閱登入<span class="tag">有 Claude Pro、Max 等方案的人</span></h3>
         <ol>
           <li>${found ? '已找到這台電腦上的 Claude Code ✓' : '安裝 <b>Claude 桌面版</b>或 <b>Claude Code</b>，裝好後重新啟動大樓（目前找不到 Claude Code）。'}</li>
-          <li>在大樓資料夾開一個終端機，執行 <code>npm run login</code>，瀏覽器會打開登入頁，用你的 Claude 帳號登入。</li>
-          <li>回到這裡按「檢查登入狀態」，確認已登入後按「使用訂閱登入」。</li>
+          <li>按「登入 Claude」，瀏覽器會打開登入頁，用你的 Claude 帳號登入。</li>
+          <li>登入好了這裡會顯示，再按「使用訂閱登入」。</li>
         </ol>
         ${st('subscription')}
+        ${LOGIN && LOGIN.account === 'subscription' ? `<div class="gd-st">${esc(LOGIN.text)}${LOGIN.url ? `　<a href="${esc(LOGIN.url)}" target="_blank" rel="noopener">沒有自動打開的話，按這裡</a>` : ''}</div><input class="ginput" id="gd-code" autocomplete="off" spellcheck="false" placeholder="登入頁有給代碼就貼在這裡"><div class="row2"><button class="btn pri" data-gd="code">送出代碼</button><button class="btn" data-gd="login-cancel">取消登入</button></div>` : ''}
+        ${LOGIN || !found || !onHost() ? '' : '<div class="row2"><button class="btn pri" data-gd="login">登入 Claude</button></div>'}${onHost() ? '' : '<p class="sub" style="margin:0">登入只能在裝大樓的那台電腦上做。</p>'}
         <div class="row2"><button class="btn" data-gd="check-sub"${gdBusy ? ' disabled' : ''}>${gdBusy === 'sub' ? '檢查中…' : '檢查登入狀態'}</button><button class="btn pri" data-gd="use-sub"${gdBusy ? ' disabled' : ''}>使用訂閱登入</button></div>
         <p class="sub" style="margin:0">用量算在訂閱方案的額度裡，不會另外收費。</p>
       </div>
@@ -2148,14 +2297,15 @@ function guideHTML() {
         <p class="sub" style="margin:0">金鑰只存在這台電腦的 <code>.tower-local.json</code>，不會進版本控制。也可以改用環境變數 <code>ANTHROPIC_API_KEY</code>。</p>
       </div>
     </div>
-    <div class="gd-f"><span class="sub" style="margin:0">目前：${esc((AUTHS.find(x => x[0] === AUTH.auth) || AUTHS[0])[1])}${AUTH.chosen ? '' : '（還沒選過）'}</span><button class="btn" data-gd="later">稍後再說</button></div>
+    <div class="gd-f"><span class="sub" style="margin:0">目前：${esc(acctName())}${AUTH.chosen ? '' : '（還沒選過）'}</span><button class="btn" data-gd="later">稍後再說</button></div>
   </div>`;
 }
 function renderGuide() {
   const el = document.getElementById('authGuide'); if (!el || el.hidden) return;
-  const key = el.querySelector('#gd-key')?.value || '';
+  const key = el.querySelector('#gd-key')?.value || '', code = el.querySelector('#gd-code')?.value || '';
   el.innerHTML = guideHTML();
   const k = el.querySelector('#gd-key'); if (k) k.value = key;
+  const c = el.querySelector('#gd-code'); if (c) c.value = code;
 }
 function openGuide() {
   let el = document.getElementById('authGuide');
@@ -2175,6 +2325,9 @@ function guideClick(e) {
 }
 async function guideAct(a) {
   if (a === 'later') return closeGuide();
+  if (a === 'login') { GDS.subscription = null; gdPick = 'subscription'; return relogin('subscription'); }
+  if (a === 'login-cancel') return loginSend({ cancel: true });
+  if (a === 'code') { const c = document.getElementById('gd-code')?.value.trim(); if (!c) { notify('請先貼上登入頁給的代碼'); return; } return loginSend({ code: c }); }
   if (gdBusy) return;
   const key = document.getElementById('gd-key')?.value.trim() || '';
   if (a === 'use-api' && !key && !AUTH.apiKeySet) { GDS.api = { ok: false, text: '請先貼上 API 金鑰' }; gdPick = 'api'; return renderGuide(); }
@@ -2183,18 +2336,24 @@ async function guideAct(a) {
     const mode = a === 'use-api' ? 'api' : 'subscription';
     const r = await api('/api/auth/check', { mode, apiKey: key, use: a !== 'check-sub' });
     GDS[mode] = { ok: r.ok, text: r.text };
-    AUTH = { ...AUTH, auth: r.auth, apiKeySet: r.apiKeySet, apiKeySource: r.apiKeySource, apiKeyHint: r.apiKeyHint, chosen: r.chosen }; syncAuth();
+    AUTH = { ...AUTH, auth: r.auth, account: r.account, accountName: r.accountName, accounts: r.accounts, apiKeySet: r.apiKeySet, apiKeySource: r.apiKeySource, apiKeyHint: r.apiKeyHint, chosen: r.chosen }; syncAuth();
     if (r.ok && a !== 'check-sub') { gdBusy = ''; closeGuide(); notify('登入方式：' + AUTHS.find(x => x[0] === mode)[1], 'ok'); return; }
   } catch (er) { notify(er.message); }
   gdBusy = ''; renderGuide();
 }
 
-document.getElementById('authMenu').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'authKey') { e.preventDefault(); saveAuthKey(); } });
+document.getElementById('authMenu').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.id === 'authKey') { e.preventDefault(); saveAuthKey(); }
+  if (e.key === 'Enter' && e.target.id === 'loginCode') { e.preventDefault(); document.querySelector('#authMenu [data-logincode]')?.click(); }
+  if (e.key === 'Enter' && e.target.id === 'acctSecret') { e.preventDefault(); addAccount(document.querySelector('#authMenu [data-acctadd]')); }
+});
 document.getElementById('dAuto').onclick = () => { if (sel.kind === 'auto') return closeDrawer(); select({ kind: 'auto' }); loadAuto(); };
 document.getElementById('dGoals').onclick = () => { if (sel.kind === 'goals') return closeDrawer(); select({ kind: 'goals' }); loadGoals(); };
 document.getElementById('dArchive').onclick = () => { if (sel.kind === 'archive') return closeDrawer(); select({ kind: 'archive' }); loadArchive(); };
 document.getElementById('dReq').onclick = () => { select({ kind: 'overview' }); requestAnimationFrame(() => { const ta = pbody.querySelector('textarea[id^="req-"]'); if (ta) ta.focus(); }); };
 document.getElementById('inbox').onclick = () => (sel.kind === 'inbox' ? closeDrawer() : openInbox());
+document.getElementById('dCal').onclick = () => window.towerPane?.('calendar');
+document.getElementById('dMng').onclick = () => window.towerPane?.('manage');
 document.getElementById('zlabels').onclick = e => { showAll = !showAll; e.currentTarget.setAttribute('aria-pressed', String(showAll)); };
 const bbtn = document.getElementById('bbtn'), bdrop = document.getElementById('switch');
 bbtn.onclick = e => { e.stopPropagation(); bdrop.hidden = !bdrop.hidden; bbtn.setAttribute('aria-expanded', String(!bdrop.hidden)); };
@@ -2220,18 +2379,21 @@ function inboxItems(all) {
 }
 const pendingOf = () => { const n = buildings.map(() => 0); for (const it of inboxItems(true)) n[it.bi]++; return n; };
 let inboxCount = 0, inboxAuto = false;
+// 右上角「提醒」：提醒（public/remind.js，時間到跳出來的、記下的）＋待辦（需要你處理的事）
+const remindN = () => window.__remind?.count() || 0;
+let inboxTab = '';
 function updateInbox() {
-  const n = inboxItems().length, el = document.getElementById('inbox');
+  const n = inboxItems().length + remindN(), el = document.getElementById('inbox');
   if (n !== inboxCount) {
     if (n > inboxCount) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
     inboxCount = n;
     document.getElementById('inboxN').textContent = n;
-    document.getElementById('inboxT').textContent = n ? '需要你處理' : '沒有待辦';
+    document.getElementById('inboxT').textContent = '提醒';
     el.classList.toggle('has', n > 0);
-    if (sel.kind === 'inbox') { lastKey = ''; if (!n && inboxAuto) setTimeout(() => { if (sel.kind === 'inbox' && !inboxItems().length) closeDrawer(); }, 1400); }
+    if (sel.kind === 'inbox') lastKey = '';
   }
 }
-function openInbox() { inboxAuto = true; select({ kind: 'inbox' }); const it = inboxItems()[0]; if (it) flyTo(it); }
+function openInbox(tab) { inboxAuto = true; inboxTab = tab || (remindN() || !inboxItems().length ? 'remind' : 'todo'); select({ kind: 'inbox' }); const it = inboxTab === 'todo' && inboxItems()[0]; if (it) flyTo(it); }
 function flyTo(it) {
   if (it.bi !== curI) switchTo(it.bi);
   if (it.kind === 'ap') focusAgent(it.a);
@@ -2278,7 +2440,7 @@ const OWU = {}; // 每件已上傳的檔案
 function owNeeds(x) {
   const t = [x.type, x.title, x.todo].join(' '), n = new Set();
   if (x.type === '素材' || /素材|截圖|錄影|錄音|影片檔|圖檔|照片|上傳|給素材|提供.{0,6}(圖|影片|檔)/.test(t)) n.add('upload');
-  if (/你本人|本人操作|你自己|親自|你去|重開|重新啟動|重啟|刪掉|寄出|寄信|申請|付款|簽約|你開|你登入/.test(t)) n.add('action');
+  if (/你本人|本人操作|你自己|親自|你去|重開|重新啟動|重啟|刪掉|寄出|寄信|申請|付款|簽約|起動器|你開|你登入/.test(t)) n.add('action');
   return n;
 }
 function owLinks(w, x) {
@@ -2322,23 +2484,31 @@ function reportsHTML() {
   const when = t => new Date(t).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
   return `<section><h3 style="margin:0">部門自己處理的事<span>${reps.length}</span></h3><p class="sub" style="margin:4px 0 8px">自主、放行的部門自己拍板，或總管直接交辦給部門的事。不用你決定，看過按「知道了」；有意見直接跟我說。</p>${reps.map(({ b, x }) => `<details class="aprun"><summary><span class="pill ${x.status === 'done' ? 'done' : x.status === 'error' ? 'err' : 'work'}">${x.status === 'running' ? '處理中' : x.status === 'error' ? '失敗' : x.kind === 'delegate' ? '交辦完成' : '自行決定'}</span><b>${esc(x.title)}</b><span class="sub" style="margin:0">${esc(DEPT[x.dept]?.name || x.dept)}${x.kind === 'delegate' ? ' · 總管交辦' : ''} · ${esc(b.name)} · ${when(x.at)}</span></summary>${x.summary ? `<div class="md">${md(x.summary)}</div>` : ''}<div class="row2"><button class="btn" data-act="rep-seen" data-sid="${b.sid}" data-id="${esc(x.id)}">知道了</button></div></details>`).join('')}${reps.length > 1 ? '<button class="btn link" data-act="rep-seen" data-id="all">全部知道了</button>' : ''}</section>`;
 }
+function inboxTabs() {
+  const a = remindN(), b = inboxItems().length;
+  return `<div class="itabs" role="tablist"><button role="tab" aria-selected="${inboxTab === 'remind'}" class="${inboxTab === 'remind' ? 'on' : ''}" data-act="itab" data-t="remind">提醒${a ? `<b>${a}</b>` : ''}</button><button role="tab" aria-selected="${inboxTab === 'todo'}" class="${inboxTab === 'todo' ? 'on' : ''}" data-act="itab" data-t="todo">待辦${b ? `<b>${b}</b>` : ''}</button></div>`;
+}
 function inboxHTML() {
+  if (inboxTab === 'remind') return inboxTabs() + (window.__remind?.html() || '<section><div class="sub">讀取中…</div></section>');
+  return inboxTabs() + todoHTML();
+}
+function todoHTML() {
   let items = inboxItems();
   if (IFOCUS) { const i = items.findIndex(x => x.key === IFOCUS); if (i > 0) items = [items[i], ...items.slice(0, i), ...items.slice(i + 1)]; }
-  let h = `<section><div class="eyebrow">需要你處理</div><h2>${items.length ? items.length + ' 件事等你決定' : '目前沒有待辦'}</h2></section>`;
+  let h = `<section><div class="eyebrow">待辦・需要你處理</div><h2>${items.length ? items.length + ' 件事等你決定' : '目前沒有待辦'}</h2></section>`;
   const landing = LIVE ? buildings.flatMap(b => (AP.get(b.sid)?.owner?.items || []).filter(x => x.reply?.status === 'landing').map(x => ({ b, x }))) : [];
   const landHTML = landing.length ? `<section><h3 style="margin:0">你已回覆、正在落地<span>${landing.length}</span></h3>${landing.map(o => `<div class="sub" style="margin:6px 0 0">· ${esc(o.x.title.slice(0, 40))}：「${esc(o.x.reply.text.slice(0, 40))}」</div>`).join('')}</section>` : '';
   if (!items.length) return h + landHTML + `<div class="allclear">${svg('check', 2)}都處理完了。<br>可以安心看大家工作。</div>` + reportsHTML();
   const [f, ...rest] = items, where = f.b === cur() ? '' : ` · ${esc(f.b.name)}`;
   h += '<section class="ibx">';
-  if (f.kind === 'ap') h += `<div class="focus ap"><div class="k">${svg('hand', 2)}${esc(f.a.name)} · ${esc(DEPT[f.a.room.type].name)}${where} 想執行</div><div class="big mono">${esc(f.a.req)}</div><div class="row"><button class="btn amber" data-act="ok" data-id="${f.a.id}">批准</button><button class="btn" data-act="no" data-id="${f.a.id}">拒絕</button><button class="btn" data-act="ifly" data-k="${f.key}" style="margin-left:auto">${svg('eye', 2)}看他</button></div></div>`;
+  if (f.kind === 'ap') h += (f.a.ap?.why ? `<div class="focus ap"><div class="k">${svg('hand', 2)}${esc(f.a.ap.buildingName || f.b.name)} · ${esc(f.a.ap.deptName)} · ${esc(f.a.name)}</div>${apTopic(f.a.ap)}<div class="big">${esc(f.a.ap.why)}</div><div class="sub mono" style="margin-top:6px;word-break:break-all">${esc(f.a.req)}</div>` : `<div class="focus ap"><div class="k">${svg('hand', 2)}${esc(f.a.name)} · ${esc(DEPT[f.a.room.type].name)}${where} 想執行</div><div class="big mono">${esc(f.a.req)}</div>`) + `<div class="row"><button class="btn amber" data-act="ok" data-id="${f.a.id}">批准</button><button class="btn" data-act="no" data-id="${f.a.id}">拒絕</button><button class="btn" data-act="ifly" data-k="${f.key}" style="margin-left:auto">${svg('eye', 2)}看他</button></div></div>`;
   else if (f.kind === 'rv') h += `<div class="focus rv"><div class="k">${svg('folder', 2)}${esc(DEPT[f.d].name)} · ${esc(f.t.title)}${where}</div><div class="big">提交了方案，等你審核</div><div class="row"><button class="btn pri" data-act="task" data-tid="${f.t.id}">看方案並審核</button></div></div>`;
   else if (f.kind === 'ho') h += `<div class="focus rv"><div class="k">${svg('globe', 2)}${esc(deptName(f.x.dept))} · ${esc(f.b.name)}</div><div class="big">「${esc(f.x.title)}」${f.x.localOnly ? '要用地端模型做' : '要你在場才能做'}</div><div class="row">${f.x.localOnly ? '' : `<button class="btn pri" data-act="ap-copy" data-id="${esc(f.x.id)}">複製指令給桌面版 Claude</button>`}<button class="btn" data-act="ap-hdone" data-id="${esc(f.x.id)}">已處理</button></div></div>`;
   else if (f.kind === 'ow') h += owCard(f);
   else if (f.kind === 'gv') h += `<div class="focus rv"><div class="k">${svg('target', 2)}${esc(f.b.pmName || 'PM')} · ${esc(f.b.name)}</div><div class="big">公司目標與排程草案，等你審核</div><div class="row"><button class="btn pri" data-act="ggo" data-bi="${f.bi}">看草案並審核</button></div></div>`;
   else h += `<div class="focus er"><div class="k">${esc(f.t.title)}${where}</div><div class="big">任務卡住了，需要你處理</div><div class="row"><button class="btn pri" data-act="task" data-tid="${f.t.id}">查看任務</button></div></div>`;
   if (landHTML) h += landHTML.replace('<section>', '<div style="margin-top:6px">').replace(/<\/section>$/, '</div>');
-  if (rest.length) h += `<h3 style="margin:8px 0 0">接下來</h3>` + rest.map(it => `<button class="irow" data-act="ifocus" data-k="${it.key}"><i style="background:${it.kind === 'ap' ? 'var(--amber)' : it.kind === 'rv' || it.kind === 'gv' || it.kind === 'ho' || it.kind === 'ow' ? '#3d6a99' : '#c84a3a'}"></i><span style="min-width:0"><span class="t1">${it.kind === 'ap' ? esc(it.a.req) : it.kind === 'rv' ? esc(DEPT[it.d].name) + '的方案' : it.kind === 'gv' ? '目標與排程草案' : it.kind === 'ho' || it.kind === 'ow' ? esc(it.x.title) : esc(it.t.title)}</span><span class="t2">${it.kind === 'ap' ? esc(it.a.name) + ' 想執行指令' : it.kind === 'rv' ? '待審核 · ' + esc(it.t.title) : it.kind === 'gv' ? '待審核' : it.kind === 'ho' ? '要你在場 · 背景做不了' : it.kind === 'ow' ? esc((it.x.sec === '置頂' ? '置頂 · ' : '') + (it.x.type || '待核可') + (it.x.due ? ' · 期限 ' + it.x.due : '')) : '需要處理'}${it.b === cur() ? '' : ' · ' + esc(it.b.name)}</span></span>${svg('left', 2).replace('<svg', '<svg style="width:14px;height:14px;transform:rotate(180deg);color:var(--muted)"')}</button>`).join('');
+  if (rest.length) h += `<h3 style="margin:8px 0 0">接下來</h3>` + rest.map(it => `<button class="irow" data-act="ifocus" data-k="${it.key}"><i style="background:${it.kind === 'ap' ? 'var(--amber)' : it.kind === 'rv' || it.kind === 'gv' || it.kind === 'ho' || it.kind === 'ow' ? '#3d6a99' : '#c84a3a'}"></i><span style="min-width:0"><span class="t1">${it.kind === 'ap' ? esc(it.a.ap?.why || it.a.req) : it.kind === 'rv' ? esc(DEPT[it.d].name) + '的方案' : it.kind === 'gv' ? '目標與排程草案' : it.kind === 'ho' || it.kind === 'ow' ? esc(it.x.title) : esc(it.t.title)}</span><span class="t2">${it.kind === 'ap' ? (it.a.ap?.why ? esc([it.a.ap.topicKind, it.a.ap.topic].filter(Boolean).join('：') || it.a.ap.deptName) + ' · ' + esc(it.a.req) : esc(it.a.name) + ' 想執行指令') : it.kind === 'rv' ? '待審核 · ' + esc(it.t.title) : it.kind === 'gv' ? '待審核' : it.kind === 'ho' ? '要你在場 · 背景做不了' : it.kind === 'ow' ? esc((it.x.sec === '置頂' ? '置頂 · ' : '') + (it.x.type || '待核可') + (it.x.due ? ' · 期限 ' + it.x.due : '')) : '需要處理'}${it.b === cur() ? '' : ' · ' + esc(it.b.name)}</span></span>${svg('left', 2).replace('<svg', '<svg style="width:14px;height:14px;transform:rotate(180deg);color:var(--muted)"')}</button>`).join('');
   return h + '</section>' + reportsHTML();
 }
 let inboxFirst = null;
@@ -2383,17 +2553,22 @@ document.getElementById('switch').addEventListener('click', e => {
 });
 function switchTo(i) {
   if (i === curI) return;
-  scene.remove(cur().root); setVis(cur(), false);
-  curI = i; scene.add(cur().root); setVis(cur(), true);
+  const old = cur();
+  scene.remove(old.root); setVis(old, false);
+  curI = i; ensureBuilt(cur()); scene.add(cur().root); setVis(cur(), true); syncShare();
+  if (!old.structDry) buildStructure(old); // 離開的那棟改回只算位置，網格放掉（省記憶體，手機才不會閃退）
   for (const id of [...toastMap.keys()]) dropToast(id);
   updateShadowCam(cur()); placeClouds(cur()); cur().atlasDirty = true; closeModal(); const keep = sel.kind === 'inbox' || sel.kind === 'goals' || sel.kind === 'archive' || (sel.kind === 'task' && LT.get(sel.id)?.building === cur().sid); if (!keep) { sel = sel.kind === 'none' ? sel : { kind: 'overview' }; } lastKey = ''; if (sel.kind === 'goals') loadGoals(); if (sel.kind === 'archive') { archData = null; loadArchive(); } pendingGoal = null; updateFrame(); renderSwitch(); fit(); renderPanel(true);
 }
+function ensureBuilt(b) { if (b?.structDry) buildStructure(b); }
 function setVis(b, v) { b.agents.forEach(a => a.tag.style.display = v ? '' : 'none'); b.labels.forEach(l => l.el.style.display = v ? '' : 'none'); }
 let lgKey = '';
 function renderLegend() {}
 
 const units = r => `<span class="units" style="${dv(r.type)}">` + [0, 1, 2].map(i => `<i class="${i < r.w ? 'on' : ''}"></i>`).join('') + '</span>';
-const apvCard = a => `<div class="apv"><div class="who">${svg('hand', 2)}${esc(a.name)} · ${esc(DEPT[a.room.type].name)}</div><div class="req">${esc(a.req)}</div><div class="row"><button class="btn amber" data-act="ok" data-id="${a.id}">批准</button><button class="btn" data-act="no" data-id="${a.id}">拒絕</button>${sel.kind !== 'agent' ? `<button class="btn" data-act="agent" data-id="${a.id}" style="margin-left:auto">${svg('eye', 2)}查看</button>` : ''}</div></div>`;
+// 批准卡片的「在做哪件事」：例行工作或任務標題，任務再加這個部門分到的工作
+const apTopic = ap => ap?.topic ? `<div class="sub" style="margin:4px 0 2px">${esc(ap.topicKind || '工作')}：${esc(ap.topic)}${ap.step ? `<br>分工：${esc(ap.step)}` : ''}</div>` : '';
+const apvCard = a => a.ap?.why ? `<div class="apv"><div class="who">${svg('hand', 2)}${esc(a.name)} · ${esc(a.ap.deptName)}</div>${apTopic(a.ap)}<div style="font-weight:600;margin:4px 0">${esc(a.ap.why)}</div><div class="req">${esc(a.req)}</div><div class="row"><button class="btn amber" data-act="ok" data-id="${a.id}">批准</button><button class="btn" data-act="no" data-id="${a.id}">拒絕</button>${sel.kind !== 'agent' ? `<button class="btn" data-act="agent" data-id="${a.id}" style="margin-left:auto">${svg('eye', 2)}查看</button>` : ''}</div></div>` : `<div class="apv"><div class="who">${svg('hand', 2)}${esc(a.name)} · ${esc(DEPT[a.room.type].name)}</div><div class="req">${esc(a.req)}</div><div class="row"><button class="btn amber" data-act="ok" data-id="${a.id}">批准</button><button class="btn" data-act="no" data-id="${a.id}">拒絕</button>${sel.kind !== 'agent' ? `<button class="btn" data-act="agent" data-id="${a.id}" style="margin-left:auto">${svg('eye', 2)}查看</button>` : ''}</div></div>`;
 const feedHTML = (f, n) => f.length ? '<ul class="feed">' + f.slice(0, n).map(x => `<li style="${dv(x.type)}"><i class="d"></i><span class="x"><b>${esc(x.who)}</b> ${esc(x.text)}</span><span class="t">${x.t.slice(0, 5)}</span></li>`).join('') + '</ul>' : '<p class="empty">大家剛上班，動態很快就會出現。</p>';
 const backBtn = `<button class="back" data-act="home">${svg('left', 2)}總覽</button>`;
 function renderPanel(force) {
@@ -2401,9 +2576,13 @@ function renderPanel(force) {
   if (relPanelHook(b, force)) return;
   if (sel.kind === 'none') { lastKey = 'none'; return; }
   if (sel.kind === 'inbox') {
-    const key = 'inbox:' + inboxItems().map(x => x.key).join(',') + curI;
+    const key = 'inbox:' + inboxTab + (inboxTab === 'remind' ? window.__remind?.sig() : inboxItems().map(x => x.key).join(',')) + curI;
     if (!force && key === lastKey) return;
-    lastKey = key; pbody.innerHTML = inboxHTML(); return;
+    // 重畫時保留正在打的字框焦點與游標，免得提問、回覆打到一半被換掉
+    const ae = document.activeElement, fid = ae && pbody.contains(ae) ? ae.id : '', a = ae?.selectionStart, z = ae?.selectionEnd, sc = pbody.scrollTop;
+    lastKey = key; pbody.innerHTML = inboxHTML(); pbody.scrollTop = sc;
+    if (fid) { const el = document.getElementById(fid); if (el) { el.focus(); try { el.setSelectionRange(a, z); } catch {} } }
+    return;
   }
   if (LIVE && sel.kind === 'auto') {
     const v = AP.get(b.sid), key = 'auto:' + b.sid + ':' + (v ? JSON.stringify([v.enabled, v.caps, v.dailyCap, v.runs.map(x => x.id + x.status), v.now.min]) : 'x') + apOpen;
@@ -2474,7 +2653,7 @@ function renderPanel(force) {
       h += `<section><h3>需要你處理<span>${pend.length}</span></h3>${pend.length ? pend.map(it => it.kind === 'ap' ? apvCard(it.a)
         : `<div class="rpend ${it.kind}"><div class="k">${it.kind === 'rv' ? '方案待審核' : '任務出問題'}</div><b>${esc(it.t.title)}</b>${it.x?.qa?.length ? `<span class="sub" style="margin:0">已問答 ${it.x.qa.filter(q => q.role === 'user').length} 次</span>` : ''}<button class="btn ${it.kind === 'rv' ? 'pri' : ''}" data-act="task" data-tid="${it.t.id}">${it.kind === 'rv' ? '看方案、提問或核准' : '看任務'}</button></div>`).join('') : '<p class="empty">目前沒有要你審核或決定的事。</p>'}</section>`;
       if (LIVE) h += `<section><h3>進行中的工作<span>${jobs.length}</span></h3>${jobs.length ? `<div class="rjobs">${jobs.map(({ t, x }) => { const [lb, cls] = DS[x.status] || [x.status, '']; return `<button class="rjob" data-act="task" data-tid="${t.id}"><span class="pill ${cls}">${lb}</span><span class="t">${esc(t.title)}</span><span class="sub" style="margin:0">第 ${t.rounds.length} 輪${x.version ? ' · 方案 v' + x.version : ''}</span></button>`; }).join('')}</div>` : '<p class="empty">這個部門目前沒有分派到的任務。</p>'}</section>`;
-      if (LIVE && !document.body.classList.contains('share')) { const lv = AP.get(b.sid)?.autonomy?.[r.type] || 'normal', A = AUT.find(x => x[0] === lv); h += `<section><h3>自主程度</h3><div class="autseg">${AUT.map(([k, n]) => `<button class="${k === lv ? 'on' : ''}" data-act="autonomy" data-dept="${r.type}" data-lv="${k}">${n}</button>`).join('')}</div><p class="sub" style="margin:8px 0 0">${esc(A[2])}</p><p class="sub" style="margin:6px 0 0">部長：${esc(r.agents[0]?.name || '—')}。負責部門內分工，以及部門職權內的決定。不管哪一級，固定規則都照守：不碰密碼、不花錢、不私訊外部的人；需要你親自確認的成果一定給你看過。部門自己拍板的事會回報到「需要你處理」。</p></section>`; }
+      if (LIVE && !document.body.classList.contains('share')) { const lv = AP.get(b.sid)?.autonomy?.[r.type] || 'normal', A = AUT.find(x => x[0] === lv); const pm = AP.get(b.sid)?.planReview?.[r.type] || 'direct'; h += `<section><h3>方案審查</h3><div class="autseg two">${[['direct', '直接執行'], ['review', '必定審查']].map(([k, n]) => `<button class="${k === pm ? 'on' : ''}" data-act="planreview" data-dept="${r.type}" data-lv="${k}">${n}</button>`).join('')}</div><p class="sub" style="margin:8px 0 0">${pm === 'review' ? '方案寫好先給你審，你核准才執行。' : '方案寫好直接執行，不等你審。'}交辦或追加時說「先給我看」或「不用審」，以你講的為準。</p></section>`; h += `<section><h3>自主程度</h3><div class="autseg">${AUT.map(([k, n]) => `<button class="${k === lv ? 'on' : ''}" data-act="autonomy" data-dept="${r.type}" data-lv="${k}">${n}</button>`).join('')}</div><p class="sub" style="margin:8px 0 0">${esc(A[2])}</p><p class="sub" style="margin:6px 0 0">部長：${esc(r.agents[0]?.name || '—')}。負責部門內分工，以及部門職權內的決定。不管哪一級，固定規則都照守：不碰密碼、不花錢、不私訊外部的人；遊戲的美術、動態、手感一定給你看過。部門自己拍板的事會回報到「需要你處理」。</p></section>`; }
       h += `<section><h3>成員狀態<span>${r.agents.length}</span></h3><div class="team">${r.agents.map((a, ai) => `<button class="tm" data-act="agent" data-id="${a.id}" style="${dv(r.type)}"><i class="d"></i><span style="min-width:0"><span class="n">${esc(a.name)}${ai === 0 && LIVE ? '<em class="headtag">部長</em>' : ''}</span><span class="s" data-ts="${a.id}"></span></span><span class="pill" data-tp="${a.id}"></span></button>`).join('')}</div><p class="sub">點成員可以看他的螢幕、正在做的事和終端機紀錄。</p></section>`;
       h += `<section><h3>招募</h3><button class="btn pri" data-act="recruit" data-id="${r.id}" ${full ? 'aria-disabled="true"' : ''}>${svg('plus', 2)}招募 agent</button><p class="sub">${full ? '這個部門已經 3 格寬，最多 6 人。' : '每格 2 個座位，坐滿會自動加寬一格（最多 3 格）。新人會從大門走進來，再搭電梯上樓。'}</p></section>`;
     } else if (r.type === 'lobby') h += `<p class="sub">專案經理在這裡接需求，再分派給研究部或設計部。</p></section><section><h3>需求佇列</h3><div class="stats" style="grid-template-columns:1fr"><div class="stat"><b>${b.queue}</b><span>件排隊中</span></div></div><button class="btn pri" data-act="task" style="margin-top:10px">${svg('plus', 2)}新增一件需求</button></section>`;
@@ -2556,7 +2735,8 @@ pbody.addEventListener('click', e => {
     case 'ap-more': apOpen = !apOpen; lastKey = ''; renderPanel(true); break;
     case 'ap-rtoggle': apPost({ routine: { id: t.dataset.id, enabled: t.dataset.on === '1' } }); break;
     case 'ap-hdone': apPost({ handoffDone: t.dataset.id }); break;
-    case 'autonomy': { const A = AUT.find(x => x[0] === t.dataset.lv); if (t.dataset.lv === 'release' && !confirm(`把「${DEPT[t.dataset.dept]?.name || t.dataset.dept}」設成放行：部門的問題全由部門自己解決，不再問你，做完回報給你。\n固定規則仍然照守（不碰密碼、不花錢、不私訊外部的人、需要你確認的成果給你看）。確定嗎？`)) break; apPost({ autonomy: { dept: t.dataset.dept, level: t.dataset.lv } }).then(() => notify(`${DEPT[t.dataset.dept]?.name || ''}自主程度：${A[1]}`)); break; }
+    case 'planreview': setPlanReview(t.dataset.dept, t.dataset.lv); break;
+    case 'autonomy': { const A = AUT.find(x => x[0] === t.dataset.lv); if (t.dataset.lv === 'release' && !confirm(`把「${DEPT[t.dataset.dept]?.name || t.dataset.dept}」設成放行：部門的問題全由部門自己解決，不再問你，做完回報給你。\n固定規則仍然照守（不碰密碼、不花錢、不私訊外部的人、遊戲觀感給你看）。確定嗎？`)) break; apPost({ autonomy: { dept: t.dataset.dept, level: t.dataset.lv } }).then(() => notify(`${DEPT[t.dataset.dept]?.name || ''}自主程度：${A[1]}`)); break; }
     case 'rep-seen': { const sids = t.dataset.id === 'all' ? buildings.filter(b => (AP.get(b.sid)?.reports || []).some(x => !x.seen)).map(b => b.sid) : [t.dataset.sid]; Promise.all(sids.map(sid => api(`/api/b/${sid}/autopilot`, { seenReport: t.dataset.id }).then(v => AP.set(sid, v)))).then(() => { lastKey = ''; renderPanel(true); }).catch(er => notify(er.message)); break; }
     case 'tb-open': fetch('/api/browser/open', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Tower': '1' }, body: '{}' }).then(r => r.json()).then(j => { if (j.error) alert(j.error); apPost({}); }); break;
     case 'ap-copy': { const x = AP.get(cur().sid)?.runs.find(r => r.id === t.dataset.id); if (x?.prompt) navigator.clipboard.writeText(x.prompt).then(() => notify('已複製，貼給桌面版 Claude 就可以了'), () => notify('複製失敗，請手動選取')); break; }
@@ -2605,6 +2785,7 @@ pbody.addEventListener('click', e => {
     case 'ow-send': { const ta = document.getElementById('owText'), k = t.dataset.k, ups = (OWU[k] || []).filter(u => u.done); if ((OWU[k] || []).some(u => !u.done && !u.err)) { notify('檔案還在上傳，等一下'); break; } let text = (ta?.value || '').trim(); if (t.dataset.done) text = '我做完了' + (text ? '：' + text : ''); if (ups.length) text = (text || '附上檔案') + '\n附檔（已存到專案）：\n' + ups.map(u => '- ' + u.path).join('\n'); if (!text) { notify('先寫你的回覆、點上面的選項，或附上檔案'); break; } t.disabled = true; api(`/api/b/${t.dataset.sid}/autopilot/reply`, { key: t.dataset.k, text }).then(j => { AP.set(t.dataset.sid, j); IFOCUS = ''; delete OWD[t.dataset.k]; delete OWU[t.dataset.k]; notify('已交給總管落地，完成後這項會從清單消失', 'ok'); lastKey = ''; updateInbox(); renderPanel(true); }).catch(e => { t.disabled = false; notify(e.message); }); break; }
     case 'ifocus': { const it = inboxItems().find(x => x.key === t.dataset.k); if (!it) break; if (it.kind === 'ow') { IFOCUS = it.key; lastKey = ''; renderPanel(true); break; } if (it.kind === 'ap') { flyTo(it); select({ kind: 'agent', id: it.a.id }); } else if (it.kind === 'gv') { if (it.bi !== curI) switchTo(it.bi); gTab = 'goals'; select({ kind: 'goals' }); loadGoals(); } else if (it.kind === 'ho') { if (it.bi !== curI) switchTo(it.bi); select({ kind: 'auto' }); loadAuto(); } else select({ kind: 'task', id: it.t.id }); break; }
     case 'task': select({ kind: 'task', id: t.dataset.tid }); break;
+    case 'itab': inboxTab = t.dataset.t; renderPanel(true); break;
     case 'submit-req': case 'plan-ok': case 'plan-ask': case 'plan-revise': case 'dept-retry': case 'approve-all': case 'followup': case 'cancel-task': liveAction(t.dataset.act, t); break;
     case 'task': b.queue = Math.min(9, b.queue + 1); renderPanel(true); break;
   }
@@ -2759,8 +2940,10 @@ const liveTasks = b => [...LT.values()].filter(t => t.building === b.sid);
 async function tryLive() {
   if (!/^https?:$/.test(location.protocol)) return null;
   try {
-    const c = new AbortController(); setTimeout(() => c.abort(), 1500);
-    const r = await fetch('/api/state', { signal: c.signal, cache: 'no-store' });
+    // 只限「大樓有沒有回應」的時間；回了就慢慢收完（狀態可能 1 MB 以上，外連網址慢的時候 1.5 秒收不完，會被當成沒有大樓、變成示範用的假大樓）
+    const far = !/^(localhost|127\.0\.0\.1|\[::1\])$/i.test(location.hostname);
+    const c = new AbortController(), t = setTimeout(() => c.abort(), far ? 15000 : 1500);
+    const r = await fetch('/api/state', { signal: c.signal, cache: 'no-store' }); clearTimeout(t);
     if (!r.ok) return null; const j = await r.json(); return j && j.live ? j : null;
   } catch (e) { return null; }
 }
@@ -2782,7 +2965,9 @@ function agentFor(b, taskId, dept) {
   if (a && b.agents.includes(a)) return a;
   const room = b.rooms.find(r => r.type === (dept === 'pm' ? 'lobby' : dept));
   if (!room || !room.agents.length) return null;
-  a = room.agents.find(x => !x.jobKey) || room.agents[hashStr(key) % room.agents.length];
+  // 同一件需求、同一個例行工作固定同一位（TOKEN 計量的 AGENT 也照這個算，lib/team-tokens.mjs 的 memberOf）
+  const n = dept === 'pm' ? 1 : Math.max(1, Math.min(room.agents.length, room.base || room.agents.length));
+  a = room.agents[hashStr(String(taskId).replace(/^(auto-.+?)-\d{8}-\d{4}$/, '$1')) % n];
   a.jobKey = key; jobAgent.set(key, a); return a;
 }
 const TOOL_ACT = t => /^(Read|Glob|Grep|LS|NotebookRead)$/.test(t) ? 'read' : /^Web/.test(t) ? 'web' : (t === 'Bash' || t === 'PowerShell') ? 'run' : 'type';
@@ -2966,16 +3151,17 @@ function applyStage(ev) {
 function applyApproval(info) {
   const b = bySid(info.building); if (!b) return;
   const a = agentFor(b, info.taskId, info.dept); if (!a) return;
-  a.approvalId = info.id;
-  const st = doStep(a, a.room, 'wait', Infinity, info.summary, 'desk', '', { live: true, onArrive: () => { a.waiting = true; a.wantWait = false; a.req = info.summary; a.decision = null; log(a, '等待批准：' + info.summary); toast(a); renderSwitch(); } });
+  a.approvalId = info.id; a.ap = info; // 伺服器帶來的部門、主題與白話說明（why）
+  const st = doStep(a, a.room, 'wait', Infinity, info.summary, 'desk', '', { live: true, onArrive: () => { a.waiting = true; a.wantWait = false; a.req = info.summary; a.ap = info; a.decision = null; log(a, '等待批准：' + (info.why || info.summary)); toast(a); renderSwitch(); } });
   if (busyLift(a)) { a.steps = a.steps.filter(x => x.t === 'lift' || x.t === 'walk').slice(0, 2); a.steps.push(st); } else { a.carry = null; a.steps = [st]; }
 }
 function applyApprovalDone(ev) {
   for (const b of buildings) for (const a of b.agents) if (a.approvalId === ev.id) {
-    a.approvalId = null; dropToast(a.id);
+    a.approvalId = null; a.ap = null; dropToast(a.id);
     if (a.waiting) a.decision = !!ev.allow; else a.steps = a.steps.filter(s => s.act !== 'wait');
   }
-  renderSwitch(); lastKey = '';
+  // 「需要你處理」開著時不因別的動態整頁重畫（待辦有增減時 renderPanel 自己會重畫）
+  renderSwitch(); if (sel.kind !== 'inbox') lastKey = '';
 }
 function applyTask(t, initial) {
   const prev = LT.get(t.id); t._v = (prev?._v || 0) + 1; LT.set(t.id, t);
@@ -2988,7 +3174,7 @@ function applyTask(t, initial) {
     else if (a.review === t.id) { a.review = null; dropReviewToast(t.id, d); }
   }
   if (['done', 'cancelled'].includes(t.status)) for (const ag of b.agents) if (ag.review === t.id) ag.review = null;
-  if (!initial) { renderSwitch(); refreshArchiveSoon(); if (sel.kind === 'task' && sel.id === t.id) renderPanel(true); else if (sel.kind !== 'archive' && sel.kind !== 'doc') lastKey = ''; }
+  if (!initial) { renderSwitch(); refreshArchiveSoon(); if (sel.kind === 'task' && sel.id === t.id) renderPanel(true); else if (sel.kind !== 'archive' && sel.kind !== 'doc' && sel.kind !== 'inbox') lastKey = ''; }
 }
 const reviewToasts = new Map();
 function reviewToast(t, d, a) {
@@ -3007,13 +3193,38 @@ function setConn(s) {
   el.hidden = true; return; el.className = 'conn ' + s;
   el.innerHTML = s === 'on' ? '<i></i>已連線 Claude Code' : s === 'retry' ? '<i></i>重新連線中…' : '<i></i>示範模式';
 }
+// Cloudflare 臨時通道不支援 SSE：分享入口用短輪詢收同一組事件
+class ShareEventSource {
+  constructor() { this.listeners = new Map(); this.cursor = null; setTimeout(() => this.poll(), 0); }
+  addEventListener(type, fn) { if (!this.listeners.has(type)) this.listeners.set(type, []); this.listeners.get(type).push(fn); }
+  dispatch(type, data) { for (const fn of this.listeners.get(type) || []) { try { fn({ data: JSON.stringify(data) }); } catch (e) { console.error(e); } } }
+  async poll() {
+    try {
+      const r = await fetch('/api/events' + (this.cursor === null ? '' : '?after=' + this.cursor), { cache: 'no-store' });
+      if (!r.ok) throw new Error('連線失敗');
+      const j = await r.json();
+      if (j.state) this.dispatch('state', j.state);
+      for (const e of j.events) this.dispatch(e.type, e.data);
+      this.cursor = j.cursor; this.onopen?.();
+    } catch { this.onerror?.(); }
+    setTimeout(() => this.poll(), 1500);
+  }
+}
+// 分享入口：依目前這棟大樓決定能不能送需求、審核方案
+function syncShare() {
+  if (!LIVE || !liveState.share) return;
+  const sid = cur().sid, canReq = (liveState.requestBuildings || []).includes(sid), canRev = (liveState.reviewBuildings || []).includes(sid);
+  document.body.classList.toggle('requests', canReq); document.body.classList.toggle('review', canRev);
+  const sb = document.querySelector('.sharebadge'); if (sb) sb.textContent = canReq || canRev ? `Claude Demo · ${[canReq && '可提需求', canRev && '可審核'].filter(Boolean).join('、')}` : '展示模式 · 只能看';
+}
 function startLive(st) {
   liveEngine = st.engine || '';
   setConn('on');
   st.tasks.forEach(t => applyTask(t, true));
   st.approvals.forEach(applyApproval);
   if (!st.ready) notify(st.engineError);
-  const es = new EventSource('/events');
+  const es = st.share ? new ShareEventSource() : new EventSource('/events');
+  window.__towerES = es; // 其他模組共用這條事件連線（public/events.js）
   es.addEventListener('setup', e => onSetupEvent(JSON.parse(e.data)));
   es.addEventListener('buildings', e => onBuildingAdded(JSON.parse(e.data)));
   es.addEventListener('activity', e => onSetupActivity(JSON.parse(e.data)));
@@ -3036,7 +3247,7 @@ function startLive(st) {
     if (owSig(j.view) !== before) { updateInbox(); if (sel.kind === 'inbox') rerenderKeepFocus(); }
   });
   es.addEventListener('notice', e => { const j = JSON.parse(e.data); notify(j.text); });
-  es.addEventListener('goals', e => { const j = JSON.parse(e.data), prev = GD.get(j.building), last = j.goals.chat?.[j.goals.chat.length - 1]; if (last?.role === 'chief' && (prev?.chat?.length || 0) < j.goals.chat.length && sel.kind !== 'goals') notify((cur().pmName || 'PM') + '回覆了目標調整：' + last.text.slice(0, 40)); GD.set(j.building, j.goals); updateInbox(); if (sel.kind === 'goals' && cur().sid === j.building) { lastKey = ''; renderPanel(true); } });
+  es.addEventListener('goals', e => { const j = JSON.parse(e.data), prev = GD.get(j.building), last = j.goals.chat?.[j.goals.chat.length - 1]; if (last?.role === 'chief' && (prev?.chat?.length || 0) < j.goals.chat.length && sel.kind !== 'goals') notify((cur().pmName || '營運總管') + '回覆了目標調整：' + last.text.slice(0, 40)); GD.set(j.building, j.goals); updateInbox(); if (sel.kind === 'goals' && cur().sid === j.building) { lastKey = ''; renderPanel(true); } });
   for (const b of buildings) if (b.sid) fetch(`/api/b/${b.sid}/goals`, { cache: 'no-store' }).then(r => r.json()).then(j => { GD.set(b.sid, j); updateInbox(); }).catch(() => {});
   for (const b of buildings) if (b.sid) fetch(`/api/b/${b.sid}/autopilot`, { cache: 'no-store' }).then(r => r.json()).then(j => { AP.set(b.sid, j); updateInbox(); syncPerm(); }).catch(() => {});
   es.onerror = () => setConn('retry');
@@ -3190,7 +3401,7 @@ async function openDoc(f, title, back) {
 }
 function docHTML() {
   const d = docState; if (!d) return '';
-  let h = `<section>${d.back === 'inbox' ? `<button class="back" data-act="inbox">${svg('left', 2)}回到需要你處理</button>` : d.back === 'release' ? `<button class="back" data-act="rel-back">${svg('left', 2)}回到發布台</button>` : `<button class="back" data-act="archive">${svg('left', 2)}回到紀錄</button>`}<div class="eyebrow" style="margin-top:14px">${d.back === 'inbox' ? '專案檔案' : d.back === 'release' ? '發布台' : '紀錄'} · ${esc(d.f.split('/').pop())}</div><h2>${esc(d.title)}</h2>${d.proj ? `<div class="row2" style="margin-top:8px">${d.anchor ? `<button class="btn" data-act="doc-jump">跳到 ${esc(anchorLabel(d.anchor))}</button>` : ''}<button class="btn" data-act="ow-open" data-sid="${d.sid}" data-p="${esc(d.f)}">在${FM}打開</button></div>` : ''}</section>`;
+  let h = `<section>${d.back === 'inbox' ? `<button class="back" data-act="inbox">${svg('left', 2)}回到待辦</button>` : d.back === 'release' ? `<button class="back" data-act="rel-back">${svg('left', 2)}回到發布台</button>` : `<button class="back" data-act="archive">${svg('left', 2)}回到紀錄</button>`}<div class="eyebrow" style="margin-top:14px">${d.back === 'inbox' ? '專案檔案' : d.back === 'release' ? '發布台' : '紀錄'} · ${esc(d.f.split('/').pop())}</div><h2>${esc(d.title)}</h2>${d.proj ? `<div class="row2" style="margin-top:8px">${d.anchor ? `<button class="btn" data-act="doc-jump">跳到 ${esc(anchorLabel(d.anchor))}</button>` : ''}<button class="btn" data-act="ow-open" data-sid="${d.sid}" data-p="${esc(d.f)}">在${FM}打開</button></div>` : ''}</section>`;
   if (!d.proj) { const n = inboxItems().length; if (n && !document.body.classList.contains('share')) h += `<section><button class="btn amber" data-act="inbox" style="width:100%;justify-content:center;height:38px">${svg('hand', 2)}報告裡要你決定的事都在「需要你處理」：${n} 件</button></section>`; }
   if (d.text === null) return h + '<p class="empty">載入中…</p>';
   h += `<section><div class="planview"><div class="pvbar"><span>${d.proj ? esc(d.f) : '.tower/tasks/' + esc(d.f)}</span><span class="seg"><button data-act="doc-mode" data-mode="read" aria-pressed="${!d.raw}">排版</button><button data-act="doc-mode" data-mode="raw" aria-pressed="${d.raw}">原始 Markdown</button></span></div>${d.raw ? `<pre class="docraw" style="border-radius:0">${esc(d.text)}</pre>` : `<div class="md">${md(d.text)}</div>`}</div></section>`;
@@ -3202,8 +3413,11 @@ pbody.addEventListener('input', e => { if (e.target.id === 'arch-q') { archQ = e
 /* ---------- 自動運行 ---------- */
 const AP = new Map(); let apOpen = false;
 const CAPS = {
-  browser: ['瀏覽器', '大樓瀏覽器已登入需要的網站'],
-  'local-model': ['地端模型', '只能在本機處理的內容，不交給雲端 AI'],
+  'threads-read': ['讀取 Threads', '設定好 Threads 官方 API 權杖，或有登入的瀏覽器可用'],
+  'threads-publish': ['發布到 Threads', '設定好 Threads 官方 API 的發文權限'],
+  comfyui: ['ComfyUI', '你已經用起動器開好 ComfyUI'],
+  'local-model': ['地端模型', '18+ 內容只能由地端模型處理'],
+  'chatgpt-browser': ['ChatGPT 網頁版', '內建瀏覽器或你的 Brave 已登入 ChatGPT'],
   owner: ['需要你在場', '你在電腦前可以即時處理'],
 };
 const AUT = [
@@ -3225,7 +3439,8 @@ async function apPost(bd, sub) {
 }
 const modelName = m => ({ opus: 'Opus', sonnet: 'Sonnet', haiku: 'Haiku', fable: 'Fable' }[String(m).toLowerCase()] || m || '');
 const deptName = d => d === 'pm' ? (cur().pmName || 'PM') : (DEPT[d]?.name || d);
-const daysText = r => r.monthDay ? (String(r.monthDay).startsWith('first-') ? '每月第一個週' + '日一二三四五六'[['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].indexOf(String(r.monthDay).slice(6, 9))] : '每月 ' + r.monthDay + ' 號') : !r.days || r.days.length === 7 ? '每天' : r.days.length === 5 && [1, 2, 3, 4, 5].every(d => r.days.includes(d)) ? '平日' : '週' + r.days.map(d => '日一二三四五六'[d]).join('、');
+const periodText = r => r.periods.map(p => (p.from ? p.from.slice(5).replace('-', '/') : '') + (p.until ? '–' + p.until.slice(5).replace('-', '/') : ' 起') + (p.every > 1 ? ' 每 ' + p.every + ' 天' : ' 每天')).join('；');
+const daysText = r => r.periods?.length ? periodText(r) : r.monthDay ? (String(r.monthDay).startsWith('first-') ? '每月第一個週' + '日一二三四五六'[['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].indexOf(String(r.monthDay).slice(6, 9))] : '每月 ' + r.monthDay + ' 號') : !r.days || r.days.length === 7 ? '每天' : r.days.length === 5 && [1, 2, 3, 4, 5].every(d => r.days.includes(d)) ? '平日' : '週' + r.days.map(d => '日一二三四五六'[d]).join('、');
 function autoHTML(b, v) {
   if (!v) return '<p class="empty">載入中…</p>';
   if (!v.file) return `<section><div class="eyebrow">自動運行</div><h2>${esc(b.name)}</h2><p class="sub">這個專案還沒有例行工作表（docs/team/routines.json 或 docs/ai-team/routines.json）。</p></section>`;
@@ -3236,9 +3451,9 @@ function autoHTML(b, v) {
     <div class="aphead ${v.enabled ? 'on' : ''}"><div><b>${v.enabled ? '自動運行中' : '已暫停'}</b><span class="sub" style="margin:0">${v.enabled ? `時間到就會自動派工給各部門。今天已跑 ${v.todayCount} 次（上限 ${v.dailyCap}），花費 $${v.todayCost ?? 0}${v.budgetUsd ? '／預算 $' + v.budgetUsd : ''}${nextR ? `，下一個：${nextR.time} ${esc(deptName(nextR.dept))}「${esc(nextR.title)}」` : ''}` : '打開後，時間到就會自動派工給各部門。'}</span></div>
     <button class="btn ${v.enabled ? '' : 'pri'}" data-act="ap-toggle">${v.enabled ? svg('pause', 2) + '暫停' : svg('play', 2) + '開始自動運行'}</button></div>
     <p class="sub">每次執行前後都會自動備份到 <code>${esc(v.backupDir)}</code>。需要你核可的東西，部門會寫進待核可清單，不會自己決定。用量算在你的 Claude 訂閱裡，可以用每日上限控制。</p></section>`;
-  if (v.routines.some(r => r.towerBrowser)) { const tb = v.towerBrowserState || {}; h += `<section><h3>大樓瀏覽器</h3><div class="aphead ${tb.up ? 'on' : ''}"><div><b>${tb.up ? '開著' : '沒開'}</b><span class="sub" style="margin:0">需要瀏覽器的例行工作，部門會在背景自己用這個瀏覽器做，不用你轉交。它是另外一個瀏覽器視窗（獨立設定檔，不影響你平常用的瀏覽器），第一次請在裡面登入需要的網站，之後一直有效。時間到它會自己打開，請不要登出。</span></div><button class="btn ${tb.up ? '' : 'pri'}" data-act="tb-open">${tb.up ? '切到大樓瀏覽器' : '開啟大樓瀏覽器'}</button></div></section>`; }
-  if (hand.length) h += `<section><h3>等你處理<span>${hand.length}</span></h3><p class="sub" style="margin-top:0">這些工作背景做不了（需要外部工具、地端模型或你本人），或是在大樓瀏覽器上線前留下的。可以複製指令給桌面版 Claude，或直接按「已處理」略過。</p>${hand.map(x => `<div class="rpend"><div class="k">${x.time} · ${esc(deptName(x.dept))}</div><b>${esc(x.title)}</b>${x.localOnly ? '<span class="sub" style="margin:0">地端模型的工作：大樓不會交給雲端 AI（包括桌面版 Claude），請用你的地端流程處理。</span>' : ''}<div class="row2">${x.localOnly ? '' : `<button class="btn pri" data-act="ap-copy" data-id="${esc(x.id)}">複製指令</button>`}<button class="btn" data-act="ap-hdone" data-id="${esc(x.id)}">已處理</button></div></div>`).join('')}</section>`;
-  if (usedCaps.length) h += `<section><h3>已開通的能力</h3><p class="sub" style="margin-top:0">需要這些能力的例行工作，在開通前會自動略過。打勾只代表「能力有了」，例行工作本身要在下面的清單另外啟用。需要瀏覽器、外部工具或你在場的工作，時間到時會提醒你，可以複製指令請桌面版 Claude 做；地端模型的工作永遠不會交給 Claude，只會提醒你用地端流程處理。</p><div class="apcaps">${usedCaps.map(c => `<label class="apcap"><input type="checkbox" data-cap="${esc(c)}"${v.caps[c] ? ' checked' : ''}><span><b>${esc((CAPS[c] || [c])[0])}</b><em>${esc((CAPS[c] || ['', ''])[1])}</em></span></label>`).join('')}</div></section>`;
+  if (v.routines.some(r => r.towerBrowser)) { const tb = v.towerBrowserState || {}; h += `<section><h3>大樓瀏覽器</h3><div class="aphead ${tb.up ? 'on' : ''}"><div><b>${tb.up ? '開著' : '沒開'}</b><span class="sub" style="margin:0">讀、發 Threads 和 ChatGPT 網頁的工作，部門會在背景自己用這個瀏覽器做，不用你轉交。它是另外一個 Brave 視窗（獨立設定檔，不影響你平常的 Brave），第一次請在裡面登入 Threads（要用 ChatGPT 的話也登入），之後一直有效。時間到它會自己打開，請不要登出。</span></div><button class="btn ${tb.up ? '' : 'pri'}" data-act="tb-open">${tb.up ? '切到大樓瀏覽器' : '開啟大樓瀏覽器'}</button></div></section>`; }
+  if (hand.length) h += `<section><h3>等你處理<span>${hand.length}</span></h3><p class="sub" style="margin-top:0">這些工作背景做不了（需要 ComfyUI、地端模型或你本人），或是在大樓瀏覽器上線前留下的。可以複製指令給桌面版 Claude，或直接按「已處理」略過。</p>${hand.map(x => `<div class="rpend"><div class="k">${x.time} · ${esc(deptName(x.dept))}</div><b>${esc(x.title)}</b>${x.localOnly ? '<span class="sub" style="margin:0">地端模型的工作：大樓不會交給雲端 AI（包括桌面版 Claude），請用你的地端流程處理。</span>' : ''}<div class="row2">${x.localOnly ? '' : `<button class="btn pri" data-act="ap-copy" data-id="${esc(x.id)}">複製指令</button>`}<button class="btn" data-act="ap-hdone" data-id="${esc(x.id)}">已處理</button></div></div>`).join('')}</section>`;
+  if (usedCaps.length) h += `<section><h3>已開通的能力</h3><p class="sub" style="margin-top:0">需要這些能力的例行工作，在開通前會自動略過。打勾只代表「能力有了」，例行工作本身要在下面的清單另外啟用。需要瀏覽器、ComfyUI 或你在場的工作，時間到時會提醒你，可以複製指令請桌面版 Claude 做；地端模型（18+）的工作永遠不會交給 Claude，只會提醒你用地端流程處理。</p><div class="apcaps">${usedCaps.map(c => `<label class="apcap"><input type="checkbox" data-cap="${esc(c)}"${v.caps[c] ? ' checked' : ''}><span><b>${esc((CAPS[c] || [c])[0])}</b><em>${esc((CAPS[c] || ['', ''])[1])}</em></span></label>`).join('')}</div></section>`;
   h += `<section><h3>今天的例行工作<span>${todays.length}</span></h3><div class="aplist">${todays.map(r => {
     const L = r.last, [lb, cls] = L ? (L.gated ? ['沒事略過', 'done'] : APS[L.status] || [L.status, '']) : r.missing.length ? ['未開通', 'wait'] : [(() => { const [hh, mm] = r.time.split(':').map(Number); return hh * 60 + mm < nowMin - 30 ? '已過時間' : '待執行'; })(), ''];
     return `<div class="aprow" style="${DEPT[r.dept] ? dv(r.dept) : ''}"><time>${r.time}</time><span class="apd"><i></i>${esc(deptName(r.dept))}</span><span class="apt" title="${esc(r.title + (r.handoff ? '\n\n上次交接（' + r.handoff.date.slice(5) + '）：\n' + r.handoff.text : ''))}">${esc(r.title)}${r.handoff && !L?.error ? `<em>上次交接：${esc(r.handoff.text.split('\n').find(x => x.startsWith('下次先')) || r.handoff.text.split('\n')[0])}</em>` : ''}${L?.error ? `<em>${esc(L.error.replace(/[\w-]+(?=、|$)/g, c => (CAPS[c] || [c])[0]))}</em>` : r.missing.length && !L ? `<em>需要：${r.missing.map(c => esc((CAPS[c] || [c])[0])).join('、')}</em>` : ''}</span><span class="pill ${cls}">${lb}</span><span class="apb">${L?.status === 'handoff' ? `${L.localOnly ? '' : `<button class="btn pri" data-act="ap-copy" data-id="${esc(L.id)}">複製指令</button>`}<button class="btn" data-act="ap-hdone" data-id="${esc(L.id)}">已處理</button>` : L && L.status !== 'skipped' && !String(L.id).startsWith('hand-') ? `<button class="btn link" data-act="conv" data-tid="${L.id}" data-dept="${r.dept}" data-round="1">對話</button>` : ''}${r.browser ? '' : `<button class="btn" data-act="ap-run" data-id="${esc(r.id)}" ${r.missing.length ? 'disabled title="還沒開通需要的能力"' : ''}>立即執行</button>`}</span></div>`;
@@ -3290,14 +3505,14 @@ function goalDiff(g) {
 }
 const GMARK = { new: '新增', mod: '修改', del: '刪除' };
 function goalChatHTML(g) {
-  const pm = esc(cur().pmName || 'PM'), chat = g.chat || [], busy = g.status === 'drafting' || !!g.asking;
+  const pm = esc(cur().pmName || '營運總管'), chat = g.chat || [], busy = g.status === 'drafting' || !!g.asking;
   const shown = goalChatAll ? chat : chat.slice(-6);
   const msgs = shown.map(m => m.role === 'sys' ? `<div class="gmsg sys">${esc(m.text)} · ${new Date(m.at).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</div>`
     : m.role === 'user' ? `<div class="gmsg user"><span class="gtag">${m.ask ? '提問' : '要求修改'}</span><p>${esc(m.text)}</p></div>`
     : `<div class="gmsg chief${m.error ? ' err' : ''}"><div class="who">${pm}${m.ask ? ' · 回答' : ''}</div>${m.ask && !m.error ? `<div class="md">${md(m.text)}</div>` : `<p>${esc(m.text)}</p>`}${m.changes?.length ? `<ul>${m.changes.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}${m.taskId ? `<button class="btn link" data-act="conv" data-tid="${m.taskId}" data-dept="pm" data-round="1">完整對話</button>` : ''}</div>`).join('');
   return `<section class="gchat"><div class="gchat-h"><b>跟${pm}調整目標</b>${chat.length > 6 ? `<button class="btn link" data-act="gchatall">${goalChatAll ? '收起' : `看全部 ${chat.length} 則`}</button>` : ''}</div>
     ${msgs ? `<div class="gmsgs">${msgs}${busy ? `<div class="gmsg chief typing"><div class="who">${pm}</div><p>${g.asking ? '思考怎麼回答…' : '修改目標中…'}</p></div>` : ''}</div>` : `<p class="sub">有疑問先按「提問」，${pm}只回答、不動目標；確定要改再按「要求修改」，他改好會再送你審核。</p>`}
-    <textarea id="g-chat" rows="2" placeholder="提問：為什麼開發部第一季就要上線三個功能？&#10;要求修改：設計部 11 月的目標太多，砍成 2 個" ${busy ? 'disabled' : ''}>${esc(drafts['g-chat'] || '')}</textarea>
+    <textarea id="g-chat" rows="2" placeholder="提問：為什麼行銷部第一季就要做到 1 萬追蹤？&#10;要求修改：美術部 11 月的目標太多，砍成 2 個" ${busy ? 'disabled' : ''}>${esc(drafts['g-chat'] || '')}</textarea>
     <div class="row2"><span class="sub" style="margin:0">${busy ? `${pm}處理中，完成後才能再交辦` : KEY + ' + Enter = 提問'}</span><span class="gbtns"><button class="btn" data-act="gask" ${busy ? 'disabled' : ''}>${svg('eye', 2)}提問</button><button class="btn pri" data-act="gchat" ${busy ? 'disabled' : ''}>${svg('rocket', 2)}要求修改</button></span></div></section>`;
 }
 const gopt = (vals, v) => vals.map(([k, n]) => `<option value="${esc(k)}"${String(v ?? '') === String(k) ? ' selected' : ''}>${esc(n)}</option>`).join('');
@@ -3355,11 +3570,11 @@ function goalsTabHTML(g) {
   let h = '';
   if (g.error) h += `<p class="errbox">${esc(g.error)}</p>`;
   if (g.status === 'none' || (!g.goals.length && g.status !== 'drafting' && g.status !== 'review')) {
-    return h + `<section class="gempty"><p>還沒有目標。請${esc(cur().pmName || 'PM')}讀公司計畫書，拆成年、季、月目標和 12 個月排程，送給你審核。</p>
-      <label class="lbl" for="g-src">計畫書位置（專案內的路徑）</label><input class="ginput" id="g-src" value="${esc(g.source || '')}" placeholder="docs/company-plan.md">
+    return h + `<section class="gempty"><p>還沒有目標。請營運總管讀公司計畫書，拆成年、季、月目標和 12 個月排程，送給你審核。</p>
+      <label class="lbl" for="g-src">計畫書位置（專案內的路徑）</label><input class="ginput" id="g-src" value="${esc(g.source || '')}" placeholder="docs/AI_COMPANY_PLAN_1029.md">
       <div class="row2" style="margin-top:10px"><button class="btn pri" data-act="gimport">${svg('rocket', 2)}從計畫書拆解目標</button></div></section>`;
   }
-  const pm = esc(cur().pmName || 'PM');
+  const pm = esc(cur().pmName || '營運總管');
   if (g.status === 'drafting') h += `<section class="gbanner"><b>${pm}正在處理${g.chat?.length && g.chat[g.chat.length - 1].role === 'user' ? '你的調整' : '：讀計畫書、拆解目標'}…</b><p class="sub">通常要幾分鐘。完成後會出現在「需要你處理」。</p>${g.taskId ? `<button class="btn" data-act="conv" data-tid="${g.taskId}" data-dept="pm" data-round="1">${svg('eye', 2)}看他的完整對話</button>` : ''}</section>`;
   if (g.status === 'review' && g.draft) {
     const d = g.draft, diff = goalDiff(g);
@@ -3498,12 +3713,23 @@ pbody.addEventListener('toggle', e => { if (e.target.classList?.contains('slist'
 pbody.addEventListener('keydown', e => { if (e.target.id === 'g-chat' && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); goalAction('gask'); } });
 
 /* ---------- live panel ---------- */
+// 全螢幕預覽（public/preview.js）：圖片、連結、檔案路徑加上 data-fv，點了就全螢幕看
+const FV_EXT = /\.(png|jpe?g|gif|webp|avif|bmp|svg|ico|mp4|webm|mov|m4v|ogv|mp3|wav|ogg|m4a|flac|aac|pdf|html?|md|markdown|txt|json|jsonl|csv|tsv|ya?ml|toml|ini|xml|js|mjs|cjs|ts|tsx|jsx|py|rb|go|rs|java|kt|swift|c|cc|cpp|h|hpp|cs|php|sh|bat|cmd|ps1|sql|log|vue|svelte|css|scss|sass|less|gd|cfg|conf)$/i;
+const unesc = s => String(s).replace(/&(amp|lt|gt|quot|#39);/g, (m, k) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" }[k]));
+const fvPath = c => { const s = unesc(c).replace(/[:：]\d+(-\d+)?$/, ''); return !/\s/.test(s) && s.length < 300 && !/^[a-z]+:\/\//i.test(s) && FV_EXT.test(s); };
+const fvRaw = (sid, f) => `/api/b/${encodeURIComponent(sid)}/raw?f=${encodeURIComponent(unesc(f))}`;
 function mdInline(t) {
+  const keep = [], put = h => `\u0001${keep.push(h) - 1}\u0002`, sid = cur()?.sid || '';
   return esc(t)
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/`([^`]+)`/g, (m, c) => put(sid && fvPath(c) ? `<code data-fv="file" data-b="${sid}" data-f="${c}" title="點一下全螢幕預覽">${c}</code>` : `<code>${c}</code>`))
+    .replace(/!\[([^\]]*)\]\(([^\s)]+)\)/g, (m, alt, src) => put(/^https?:\/\//i.test(unesc(src))
+      ? `<img class="pv-img" src="${src}" alt="${alt}" loading="lazy" data-fv="url" data-kind="image" data-src="${src}">`
+      : sid ? `<img class="pv-img" src="${esc(fvRaw(sid, src))}" alt="${alt}" loading="lazy" data-fv="file" data-b="${sid}" data-f="${src}">` : m))
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (m, txt, u) => put(`<a href="${u}" target="_blank" rel="noopener" data-fv="url" title="點一下全螢幕預覽（Ctrl＋點：新分頁）">${txt}</a>`))
+    .replace(/https?:\/\/(?:(?!&gt;|&lt;|&quot;|&#39;)[^\s<>"'）)\]，。、」』\u0001\u0002])+/g, u => { const tail = u.match(/[.,;:!?]+$/)?.[0] || ''; u = u.slice(0, u.length - tail.length); return put(`<a href="${u}" target="_blank" rel="noopener" data-fv="url" title="點一下全螢幕預覽（Ctrl＋點：新分頁）">${u}</a>`) + tail; })
     .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
     .replace(/(^|[^*])\*([^*\s][^*]*?)\*(?!\*)/g, '$1<i>$2</i>')
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+    .replace(/\u0001(\d+)\u0002/g, (m, i) => keep[+i]);
 }
 function md(src) {
   const lines = String(src || '').replace(/\r/g, '').split('\n'), out = [];
@@ -3522,7 +3748,7 @@ function md(src) {
     if (code) {
       if (raw.trim().startsWith('```')) {
         const body = `<pre>${code.map(esc).join('\n')}</pre>`;
-        out.push(code.length > 3 ? `<details class="code"><summary>${lang ? esc(lang.toUpperCase()) + ' · ' : ''}${code.length} 行（點開）</summary>${body}</details>` : body);
+        out.push(code.length > 3 ? `<details class="code"><summary>${lang ? esc(lang.toUpperCase()) + ' · ' : ''}${code.length} 行（點開）<button class="pv-codebtn" data-fv="code" data-lang="${esc(lang)}" data-title="${esc(lang ? lang.toUpperCase() + ' 程式碼' : '程式碼')}" title="全螢幕看這段">全螢幕</button></summary>${body}</details>` : body);
         code = null;
       } else code.push(raw);
       continue;
@@ -3574,7 +3800,7 @@ function planQaHTML(d, x) {
 }
 function deptCard(t, r, d, x) {
   const s = DS[x.status] || [x.status, ''], pid = `plan-${t.id}-${d}`, fid = `fb-${t.id}-${d}`, key = t.id + ':' + d;
-  let h = `<section class="dcard" style="${dv(d)}"><div class="dhead"><span class="swatch">${svg(DEPT[d].icon, 2.2)}</span><b>${esc(DEPT[d].name)}</b>${x.level ? `<span class="mlv" title="PM 判斷的難易度，決定執行時用的模型">${{ light: '簡單', standard: '一般', heavy: '困難' }[x.level] || ''} · ${esc(modelName(x.model || AP.get(cur().sid)?.models?.[x.level] || ''))}</span>` : ''}<span class="pill ${s[1]}">${s[0]}</span></div>`;
+  let h = `<section class="dcard" style="${dv(d)}"><div class="dhead"><span class="swatch">${svg(DEPT[d].icon, 2.2)}</span><b>${esc(DEPT[d].name)}</b>${x.level ? `<span class="mlv" title="總編輯／PM 判斷的難易度，決定執行時用的模型">${{ light: '簡單', standard: '一般', heavy: '困難' }[x.level] || ''} · ${esc(modelName(x.model || AP.get(cur().sid)?.models?.[x.level] || ''))}</span>` : ''}<span class="pill ${s[1]}">${s[0]}</span></div>`;
   if (x.assignment) h += `<p class="sub">分工：${esc(x.assignment)}</p>`;
   if (x.status === 'review') {
     const txt = drafts[pid] ?? x.plan ?? '', raw = !!rawMode[pid], edited = drafts[pid] !== undefined && drafts[pid] !== x.plan;
@@ -3591,7 +3817,7 @@ function deptCard(t, r, d, x) {
   if (x.status === 'approved') h += `<details><summary>核准的方案${x.edited ? '（主管修改版）' : ''}</summary><div class="md">${md(x.edited || x.plan)}</div></details><p class="sub">等前面的部門完成後就會開始執行。</p>`;
   if (x.status === 'done') {
     h += `<details open><summary>任務報告</summary><div class="md">${md(x.report)}</div></details>`;
-    if (x.files?.length) h += `<p class="sub">修改的檔案：${x.files.map(f => `<code>${esc(f)}</code>`).join(' ')}</p>`;
+    if (x.files?.length) h += `<p class="sub" data-fv-group>修改的檔案：${x.files.map(f => FV_EXT.test(f) ? `<code data-fv="file" data-b="${cur().sid}" data-f="${esc(f)}" title="點一下全螢幕預覽">${esc(f)}</code>` : `<code>${esc(f)}</code>`).join(' ')}</p>`;
     h += `<details><summary>當初核准的方案</summary><div class="md">${md(x.edited || x.plan)}</div></details>`;
   }
   if (x.status === 'error') h += `<p class="errbox">${esc(x.error || '發生錯誤')}</p><button class="btn" data-act="dept-retry" data-tid="${t.id}" data-dept="${d}">重試</button>`;
@@ -3607,9 +3833,10 @@ function taskHTML(t) {
   if (!r.plan && !r.error) h += `<section><h3>PM</h3><div class="loglive" data-tlog="${esc(t.id + ':pm')}">${logLines(tlog.get(t.id + ':pm'))}</div><p class="sub">PM 正在閱讀專案、安排分工…</p>${convBtn(t, r, 'pm')}</section>`;
   if (r.plan) h += `<section><h3>PM 的分工</h3><p class="sub" style="margin-top:0">${esc(r.plan.summary)}</p><div class="stages">${r.plan.stages.map((g, i) => `<span class="stg">${i + 1}. ${g.map(d => esc(DEPT[d].name)).join(' + ')}</span>`).join('<span class="arr">→</span>')}</div>${convBtn(t, r, 'pm')}</section>`;
   const reviews = Object.values(r.depts || {}).filter(x => x.status === 'review').length;
-  if (reviews > 1) h += `<section><button class="btn pri" data-act="approve-all" data-tid="${t.id}">${svg('check', 2)}全部照原方案核准（${reviews} 份）</button></section>`;
+  const chief = window.__towerChief?.html(t, r, { DEPT, esc, md, svg, drafts, dv }) || ''; // 總管審核（public/chief.js）
+  if (chief) h += chief; else if (reviews > 1) h += `<section><button class="btn pri" data-act="approve-all" data-tid="${t.id}">${svg('check', 2)}全部照原方案核准（${reviews} 份）</button></section>`;
   for (const [d, x] of Object.entries(r.depts || {})) h += deptCard(t, r, d, x);
-  if (r.summary) h += `<section><h3>PM 總報告</h3><div class="md">${md(r.summary)}</div>${r.summaryFile ? `<p class="sub">已存到專案的 <code>${esc(r.summaryFile)}</code></p>` : ''}</section>`;
+  if (r.summary) h += `<section><h3>PM 總報告</h3><div class="md">${md(r.summary)}</div>${r.summaryFile ? `<p class="sub">已存到專案的 <code data-fv="file" data-b="${cur().sid}" data-f="${esc(r.summaryFile)}" title="點一下全螢幕預覽">${esc(r.summaryFile)}</code></p>` : ''}</section>`;
   if (['done', 'attention', 'cancelled'].includes(t.status)) { const fid = 'fu-' + t.id; h += `<section><h3>追加需求</h3><textarea id="${fid}" rows="3" placeholder="例如：首頁再加上客戶推薦區塊">${esc(drafts[fid] || '')}</textarea><div class="row2" style="margin-top:8px"><button class="btn pri" data-act="followup" data-tid="${t.id}">${svg('plus', 2)}追加給 PM</button><span class="sub" style="margin:0">PM 只會安排受影響的部門</span></div></section>`; }
   if (['planning', 'review', 'running', 'summarizing'].includes(t.status)) h += `<section><button class="btn" data-act="cancel-task" data-tid="${t.id}">取消這個任務</button></section>`;
   h += `<section><button class="btn" data-act="archive">${svg('folder', 2)}看這棟大樓的所有紀錄</button></section>`;
@@ -3656,44 +3883,49 @@ pbody.addEventListener('keydown', e => {
 });
 
 /* ================= adaptive quality ================= */
-let ftAcc = 0, ftN = 0, lastAdj = 0;
+let ftAcc = 0, ftN = 0, lastAdj = 0, slowN = 0;
+let dprCeil = MAX_DPR, fpsCap = LOWEND ? 30 : 0; // 0＝不限；慢的機器固定 30 格，比忽快忽慢順
 function quality(dtMs, t) {
   if (dtMs > 100) return;
   ftAcc += dtMs; ftN++;
-  if (t - lastAdj < 2500 || ftN < 60) return;
+  if (t - lastAdj < 2500 || ftN < (fpsCap ? 30 : 60)) return;
   const avg = ftAcc / ftN; ftAcc = 0; ftN = 0; lastAdj = t;
-  if (avg > 22 && dpr > 1) { dpr = Math.max(1, dpr - 0.25); renderer.setPixelRatio(dpr); sizeStage(); }
-  else if (avg < 13 && dpr < MAX_DPR) { dpr = Math.min(MAX_DPR, dpr + 0.25); renderer.setPixelRatio(dpr); sizeStage(); }
+  const slow = fpsCap ? 40 : 22, fast = fpsCap ? 34.5 : 13; // 限 30 格時，一格本來就是 33 毫秒
+  if (avg > slow && dpr > 1) { dpr = Math.max(1, dpr - 0.25); dprCeil = dpr; renderer.setPixelRatio(dpr); sizeStage(); } // 降過的就不再升回去（免得一直來回）
+  else if (!fpsCap && avg > 24) { if (++slowN >= 2) fpsCap = 30; } // 解析度已經最低還是慢：改成一秒 30 格
+  else if (avg < fast && dpr < dprCeil) { dpr = Math.min(dprCeil, dpr + 0.25); renderer.setPixelRatio(dpr); sizeStage(); }
+  else slowN = 0;
 }
 
 /* ================= boot ================= */
 try { await Promise.all([...Object.keys(MODELS).map(loadModel), loadProps()]); SEAT_Y = 0.42 * KS * 0.55; }
-catch (err) { document.querySelector('#loading div').textContent = '模型載入失敗，請重新整理頁面。'; throw err; }
+catch (err) { document.querySelector('#loading div').textContent = '模型載入失敗，請重新整理頁面。'; window.__kkBootDone?.(); throw err; }
 const liveState = await tryLive();
 if (liveState) {
   LIVE = true;
   for (const sb of liveState.buildings) {
-    let nb;
+    let nb; nameI = hashStr(sb.id) % NAMES.length; // 成員的名字每次打開都一樣（以前每次亂數，TOKEN 計量會對不到人）
     if (sb.departments) {
       for (const d of sb.departments) DEPT[d.id] = { name: d.name, wall: d.wall || '#e5e1da', ink: d.ink || '#6b6258', icon: d.icon || 'folder', top: d.ink || '#6b6258', dept: true, style: d.style || 'research', line: d.line || '' };
       nb = makeBuilding(sb.name, Object.fromEntries(sb.departments.map(d => [d.id, d.members || 2])), sb.departments.map(d => d.id));
     } else nb = makeBuilding(sb.name, sb.counts || { research: 2, design: 2, dev: 3, test: 2 });
+    for (const r of nb.rooms) r.base = r.agents.length; // 原本的編制（招募的不算）
     nb.sid = sb.id; nb.queue = 0; nb.pmName = sb.pm?.name || ''; buildings.push(nb);
   }
 } else {
   buildings.push(makeBuilding('官網改版', { research: 2, design: 3, dev: 5, test: 2 }));
-  buildings.push(makeBuilding('行動 App', { research: 3, design: 2, dev: 3, test: 1 }));
-  buildings.push(makeBuilding('內部工具', { research: 1, design: 2, dev: 2, test: 2 }));
+  buildings.push(makeBuilding('考古館導覽 App', { research: 3, design: 2, dev: 3, test: 1 }));
+  buildings.push(makeBuilding('AI 直播台', { research: 1, design: 2, dev: 2, test: 2 }));
 }
 scene.add(cur().root);
 buildings.forEach((b, i) => setVis(b, i === 0));
 updateShadowCam(cur());
 placeClouds(cur()); applyTheme(); sizeStage(); fit(true); applyCam(); syncControls(); initHint();
 renderSwitch(); renderLegend(); renderPanel(true);
-if (LIVE && liveState.share) { document.body.classList.add('share'); const sb = document.createElement('div'); sb.className = 'sharebadge'; sb.textContent = '展示模式 · 只能看'; document.body.appendChild(sb); }
-if (LIVE) { startLive(liveState); document.getElementById('dReq').hidden = false; document.getElementById('dArchive').hidden = false; document.getElementById('dGoals').hidden = false; document.getElementById('dAuto').hidden = false; document.getElementById('dPerm').hidden = false; syncPerm(); AUTH = { auth: liveState.auth || 'subscription', apiKeySet: !!liveState.apiKeySet, apiKeySource: liveState.apiKeySource || '', apiKeyHint: liveState.apiKeyHint || '', engine: liveState.engine, chosen: !!liveState.chosen, claudeFound: !!liveState.claudeFound }; document.getElementById('dAuth').hidden = false; syncAuth(); for (const j of liveState.setups || []) SETUPS.set(j.id, j); document.getElementById('dTasks').textContent = '任務'; } else setConn('off');
+if (LIVE && liveState.share) { document.body.classList.add('share'); const sb = document.createElement('div'); sb.className = 'sharebadge'; sb.textContent = '展示模式 · 只能看'; document.body.appendChild(sb); syncShare(); }
+if (LIVE) { startLive(liveState); document.getElementById('dReq').hidden = false; document.getElementById('dArchive').hidden = false; document.getElementById('dCal').hidden = false; document.getElementById('dMng').hidden = false; document.getElementById('dGoals').hidden = false; document.getElementById('dAuto').hidden = false; document.getElementById('dPerm').hidden = false; syncPerm(); AUTH = { auth: liveState.auth || 'subscription', account: liveState.account || liveState.auth || 'subscription', accountName: liveState.accountName || '', accounts: liveState.accounts || [], apiKeySet: !!liveState.apiKeySet, apiKeySource: liveState.apiKeySource || '', apiKeyHint: liveState.apiKeyHint || '', engine: liveState.engine, chosen: !!liveState.chosen, claudeFound: !!liveState.claudeFound, authDown: liveState.authDown || null }; document.getElementById('dAuth').hidden = false; syncAuth(); for (const j of liveState.setups || []) SETUPS.set(j.id, j); document.getElementById('dTasks').textContent = '任務'; } else setConn('off');
 try { const want = sessionStorage.getItem('tower-open'); if (want) { sessionStorage.removeItem('tower-open'); const i = buildings.findIndex(x => x.sid === want); if (i >= 0 && i !== curI) switchTo(i); } } catch {}
-if (LIVE && !liveState.share && liveState.engine !== 'mock' && !liveState.chosen) openGuide();
+if (LIVE && !liveState.share && liveState.engine !== 'mock' && !liveState.chosen && !liveState.claudeFound) openGuide(); // 找得到 Claude Code（訂閱登入）就不跳；登不進去有紅條提醒
 setInterval(() => renderPanel(false), 400);
 setInterval(() => { renderSwitch(); updateInbox(); syncPerm(); }, 700);
 const ld = document.getElementById('loading'); ld.classList.add('hidden'); setTimeout(() => ld.remove(), 600);
@@ -3703,13 +3935,13 @@ let bgAcc = 0;
 let atlasT = 0, scrT = 0;
 function tick(raw) {
   const dt = Math.min(raw, 0.05), sdt = paused ? 0 : dt * simSpeed; T += sdt;
-  const b = cur();
+  const b = cur(); ensureBuilt(b);
   if (sdt > 0) {
     for (let k = 0; k < simSpeed; k++) simBuilding(b, sdt / simSpeed);
     bgAcc += sdt;
     if (bgAcc > 0.1) { for (const o of buildings) if (o !== b) simBuilding(o, bgAcc); bgAcc = 0; }
   }
-  animate(b, sdt);
+  animate(b, sdt); HOOK.frame?.(b, sdt, dt);
   for (const cl of clouds.children) { cl.position.x += cl.userData.v * dt; if (cl.position.x > clouds.userData.max) cl.position.x = clouds.userData.min; }
   atlasT += dt; if (b.atlasDirty || atlasT > 0.25) { updateAtlas(b, b.atlasDirty); b.atlasDirty = false; atlasT = 0; }
   scrT += dt; if (scrT > 0.12) { scrT = 0; drawLiveScreens(); }
@@ -3718,6 +3950,28 @@ function tick(raw) {
   overlay(b);
   quality(raw * 1000, performance.now());
 }
-renderer.setAnimationLoop(() => tick(clock.getDelta()));
-window.__tower = { renderer, scene, buildings, SIT, step: (n = 60, dt = 1 / 60) => { for (let i = 0; i < n; i++) tick(dt); } };
+let capAcc = 0;
+renderer.setAnimationLoop(() => {
+  const d = clock.getDelta();
+  if (!fpsCap) return tick(d);
+  capAcc += d; if (capAcc < 1 / fpsCap - 0.006) return; // 限格數：還沒到時間就這一格不畫
+  const x = capAcc; capAcc = 0; tick(x);
+});
+window.__tower = { renderer, scene, buildings, SIT, step: (n = 60, dt = 1 / 60) => { for (let i = 0; i < n; i++) tick(dt); },
+  // 主題模組用（public/theme/theme.js）
+  cam, view, tgt, fitTarget, fit, stage, ov, hemi, sun, fill, cur, sel: () => sel, select, statusOf, clouds, atlasTile: [TW, TH, ACOLS], ANIM_ST, drawScreen, scrState, SCR_LABEL, openModal, roomJobs, liveTasks, sbState, sbPhrase, DEPT, MAT, mat, mats, G, prop, plant, slotX, rx, floorY, deskX, propX, doStep, makeCharacter, LOOKS: { SKIN, HAIR, PANTS, models: () => Object.keys(MODELS) }, buildStructure, applyTheme, blobMat, Builder,
+  K: { U, H, D, E, SLAB, DESK_Z, CHAIR_Z, SEAT_FACE, KS } };
+// 其他模組（直接問、團隊調校、總管審核）用的掛接點
+window.TOWER = { current: () => { const b = cur(); return b && b.sid ? { id: b.sid, name: b.name } : null; }, api, notify, live: () => LIVE, md, task: id => LT.get(id),
+  refreshInbox: () => { updateInbox(); if (sel.kind === 'inbox') renderPanel(true); }, openInbox, openTask: id => { const t = LT.get(id), bi = buildings.findIndex(b => b.sid === t?.building); if (bi >= 0 && bi !== curI) switchTo(bi); select({ kind: 'task', id }); },
+  agentName: (sid, dept, i) => { const r = buildings.find(b => b.sid === sid)?.rooms.find(x => x.type === (dept === 'pm' ? 'lobby' : dept)); return r?.agents[i]?.name || ''; },
+  apSet: (sid, v) => { AP.set(sid, v); syncPerm(); lastKey = ''; renderPanel(true); }, // 團隊調校改了設定後同步畫面
+  open: (kind, id, sid) => { const i = sid ? buildings.findIndex(b => b.sid === sid) : -1; if (i >= 0) switchTo(i); select({ kind, id }); } };
 </script>
+<script type="module">import { installPreview } from '/preview.js'; installPreview({ currentBuilding: () => window.TOWER?.current()?.id, renderMarkdown: s => window.TOWER.md(s) });</script>
+<script type="module" src="/ask.js"></script><!-- 部門直接問主管的對話框 -->
+<script type="module" src="/team-tune.js"></script><!-- 團隊調校：信任建議、退回意見記成規則、花費看板、團隊健檢 -->
+<script type="module" src="/chief.js"></script><!-- 總管審核：一次審完所有部門 -->
+<script type="module" src="/remind.js"></script><!-- 右上角「提醒」：記下的提醒、時間到跳出來 -->
+<script type="module" src="/panes.js"></script><!-- 行事曆、管理、發文蓋在大樓上 -->
+<script type="module">import('/theme/theme.js').catch(e => { console.warn('電競主題載入失敗', e); window.__kkBootDone?.(); });</script><!-- 電競主題：房間、家具、戶外、休閒間、布置、輪班、績效 -->

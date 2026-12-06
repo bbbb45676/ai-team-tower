@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>行事曆・AI 團隊大樓</title>
+<link rel="stylesheet" href="../shared/ui.css">
+<link rel="stylesheet" href="./calendar.css">
+</head>
+<body>
+<header id="top">
+  <button id="bPrev" class="ib" title="上一段" aria-label="上一段"></button>
+  <button id="title" title="選月份"></button>
+  <button id="bNext" class="ib" title="下一段" aria-label="下一段"></button>
+  <button id="bToday" class="ghost">今天</button>
+  <span class="grow"></span>
+  <span id="sync"></span>
+  <select id="bsel" title="看哪一棟"></select>
+  <select id="dsel" title="看哪個部門"></select>
+  <nav id="views"><button data-v="month">月</button><button data-v="week">週</button><button data-v="list">清單</button></nav>
+  <button id="bAdd" class="pri"></button>
+  <button id="bClose" class="ib" title="關掉" aria-label="關掉"></button>
+</header>
+<div id="wrap">
+  <aside id="cats" aria-label="分類篩選"></aside>
+  <main id="main"></main>
+  <section id="side" aria-live="polite"></section>
+</div>
+<script type="module" src="./calendar.js"></script>
+</body>
+</html>

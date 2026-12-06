@@ -16,3 +16,10 @@ workspaces/
 
 # 範例專案上傳的素材
 examples/demo-project/assets/uploads/
+
+# 用 Claude 登入頁新增的帳號（各自的登入資料夾，含登入憑證）
+.tower-accounts/
+
+# 主題的布置、金幣、評分，行事曆、提醒、貼文（每台電腦自己的）
+.tower-theme.json
+.tower-data/

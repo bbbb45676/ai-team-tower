@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>管理・AI 團隊大樓</title>
+<link rel="stylesheet" href="../shared/ui.css">
+<link rel="stylesheet" href="./manage.css">
+</head>
+<body>
+<!-- 左邊側欄（標題、哪一棟、部門清單），右邊內容；手機側欄只留哪一棟 -->
+<aside id="side">
+  <div id="brand"><span class="dot" id="bIc"></span><div><b>管理</b><small>AI 團隊大樓</small></div></div>
+  <select id="bsel" title="看哪一棟" aria-label="看哪一棟"></select>
+  <div id="nav" aria-label="部門"></div>
+</aside>
+<div id="col">
+  <header id="top">
+    <button id="bBack" class="ib" aria-label="回上一頁" title="回上一頁"></button>
+    <b id="ttl"></b>
+    <span class="grow"></span>
+    <button id="bClose" class="ib" aria-label="關掉" title="關掉"></button>
+  </header>
+  <main id="main" tabindex="-1"></main>
+</div>
+<div id="tip" hidden></div>
+<script type="module" src="./manage.js"></script>
+</body>
+</html>

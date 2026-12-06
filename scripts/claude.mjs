@@ -25,7 +25,7 @@ function findClaude() {
   return undefined;
 }
 const exe = findClaude();
-if (!exe) { console.error('找不到 Claude Code。請安裝 Claude 桌面版或 Claude Code，或用環境變數 CLAUDE_CODE_PATH 指定。'); process.exit(1); }
+if (!exe) { console.error('找不到 Claude Code，請先安裝 Claude 桌面版。'); process.exit(1); }
 console.log('Claude Code：' + exe);
 if (process.argv[2] === 'auth' && process.argv[3] === 'login') console.log('瀏覽器會打開登入頁，用你的 Claude 帳號登入後回到這裡。\n');
 const env = { ...process.env }; delete env.ANTHROPIC_API_KEY;

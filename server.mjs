@@ -1,5 +1,5 @@
 // AI 團隊大樓：本機橋接伺服器
-// 在背景驅動本機 Claude Code，把團隊的工作流程（需求 → 部門方案 → 主管審核 → 執行 → 報告）接到 3D 大樓介面。
+// 在背景驅動本機的官方 Claude Code，把工作流程（需求 → 部門方案 → 主管審核 → 執行 → 報告）接到 3D 大樓介面。
 import http from 'node:http';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
@@ -12,41 +12,73 @@ import readline from 'node:readline';
 import { snapshot, backupRoot, backupDirOf } from './lib/backup.mjs';
 import { isReadOnlyCommand } from './lib/readonly.mjs';
 import { browserConfig, browserUp, ensureBrowser } from './lib/towerBrowser.mjs';
+import { createChief } from './lib/chief.mjs'; // 總管審核：一次審完所有部門
+import { createTheme } from './lib/theme.mjs'; // 電競主題：布置、金幣、評分、績效
 import { createPageShot } from './lib/pageShot.mjs';
+import { needsReview, PLAN_MODES, PLAN_LABEL } from './lib/plan-review.mjs'; // 方案預設直接執行，說要審才審
+import { createAsk, askToolDef, ASK_TOOL, ASK_TOOL_FULL, ASK_RULE } from './lib/ask-owner.mjs'; // 部門直接問主管（對話框＋選項）
+import { createTune, DEPT_PERMS, DEPT_PERM_LABEL } from './lib/team-tune.mjs'; // 團隊調校：部門權限、信任、退回意見記成規則、長對話換新、花費紀錄、健檢
+import { createAuthWatch } from './lib/auth-watch.mjs'; // Claude 登入失效：馬上提示、排程停著等、可以直接重新登入
+import { createReminders } from './lib/reminders.mjs'; // 右上角「提醒」：記下的提醒、時間到跳出來
+import { createPosts } from './lib/posts.mjs'; // 部門發文：擬稿、配圖、排程，用大樓瀏覽器發
+import { createCalendar } from './lib/calendar.mjs'; // 行事曆：部門工作、例行工作、貼文、會議、行程、提醒
+import { createManage } from './lib/manage.mjs'; // 管理：每個部門的狀況
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const CONFIG_FILE = process.env.TOWER_CONFIG ? path.resolve(process.env.TOWER_CONFIG) : path.join(ROOT, 'tower.config.json');
 const CFG = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
-const PORT = +process.env.TOWER_PORT || CFG.port || 7788;
+const PORT = +process.env.TOWER_PORT || CFG.port || 7777;
 const PUBLIC = path.join(ROOT, 'public');
 
 const MOCK = process.argv.includes('--mock');
 
 /* ---------- 登入方式：訂閱登入或 API 金鑰（可在大樓工具列切換） ---------- */
 // 選擇與金鑰只存在本機的 .tower-local.json（已列在 .gitignore），不會進版本控制
-const LOCAL_FILE = path.join(ROOT, '.tower-local.json');
+const LOCAL_FILE = process.env.TOWER_LOCAL_FILE || path.join(ROOT, '.tower-local.json'); // 環境變數：測試用，不要碰到真的
 let LOCAL = {}; try { LOCAL = JSON.parse(fs.readFileSync(LOCAL_FILE, 'utf8')) || {}; } catch {}
 const AUTH_MODES = ['subscription', 'api'];
 const AUTH_LABEL = { subscription: '訂閱登入', api: 'API 金鑰' };
-const authMode = () => AUTH_MODES.includes(LOCAL.auth) ? LOCAL.auth : AUTH_MODES.includes(CFG.auth) ? CFG.auth : 'subscription';
+// 多帳號：除了內建的兩種，還可以加別的訂閱帳號（claude setup-token 產生的權杖）或別把 API 金鑰；LOCAL.auth 存目前用哪一個
+const accounts = () => Array.isArray(LOCAL.accounts) ? LOCAL.accounts : [];
+const acctId = () => AUTH_MODES.includes(LOCAL.auth) || accounts().some(a => a.id === LOCAL.auth) ? LOCAL.auth : AUTH_MODES.includes(CFG.auth) ? CFG.auth : 'subscription';
+const curAcct = () => accounts().find(a => a.id === acctId()) || { id: acctId(), kind: acctId() };
+const acctLabel = id => accounts().find(a => a.id === id)?.name || AUTH_LABEL[id] || id;
+const authMode = () => curAcct().kind;
 const apiKey = () => LOCAL.apiKey || process.env.ANTHROPIC_API_KEY || '';
-function authInfo() { const k = apiKey(); return { auth: authMode(), chosen: !!LOCAL.auth, apiKeySet: !!k, apiKeySource: LOCAL.apiKey ? 'local' : process.env.ANTHROPIC_API_KEY ? 'env' : '', apiKeyHint: k ? '…' + k.slice(-4) : '' }; }
+const secretKind = s => /^sk-ant-oat\d*-[\w-]{20,}$/.test(s) ? 'subscription' : /^sk-ant-[\w-]{20,}$/.test(s) ? 'api' : '';
+function authInfo() { const k = apiKey(); return { auth: authMode(), account: acctId(), accountName: acctLabel(acctId()), accounts: accounts().map(a => ({ id: a.id, name: a.name, kind: a.kind, hint: a.dir ? a.email || '' : '…' + a.secret.slice(-4) })), chosen: !!LOCAL.auth || !!CFG.auth || !!CLAUDE_PATH /* 找得到 Claude Code 就預設訂閱登入，不再跳指引；真的登不進去由登入守望的紅條提醒 */, apiKeySet: !!k, apiKeySource: LOCAL.apiKey ? 'local' : process.env.ANTHROPIC_API_KEY ? 'env' : '', apiKeyHint: k ? '…' + k.slice(-4) : '', authDown: AUTHW?.down() ? { at: AUTHW.down().at } : null }; }
+let AUTHW = null; // 登入守望（下面 HTTP 之前建立）
 function saveLocal() { fs.writeFileSync(LOCAL_FILE, JSON.stringify(LOCAL, null, 1)); }
 // 給 Claude Code 的環境變數：訂閱登入就拿掉金鑰（改用這台電腦上的登入），API 模式就帶上金鑰
 const HOST_SESSION_VARS = ['CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_CHILD_SESSION', 'CLAUDE_CODE_HOST_SESSION_ID', 'CLAUDE_CODE_MESSAGING_SOCKET', 'CLAUDE_CODE_MESSAGING_TOKEN', 'CLAUDE_CODE_SDK_HAS_HOST_AUTH_REFRESH', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_PID', 'CLAUDE_AGENT_SDK_VERSION', 'CLAUDE_AGENT_SDK_MCP_NO_PREFIX', 'CLAUDE_CODE_SESSION_ATTENDED', 'CLAUDE_CODE_OAUTH_SCOPES', 'CLAUDE_CODE_OAUTH_TOKEN', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_ACCOUNT_UUID', 'CLAUDE_CODE_ORGANIZATION_UUID', 'CLAUDE_CODE_USER_EMAIL'];
-function authEnv() {
+function authEnv(a = curAcct()) {
   const env = { ...process.env };
-  if (authMode() === 'api') {
-    const k = apiKey(); if (!k) throw new Error('登入方式是「API 金鑰」，但還沒設定金鑰。請在工具列的「登入」填入金鑰，或改用訂閱登入。');
-    env.ANTHROPIC_API_KEY = k;
+  if (a.kind === 'api') {
+    const k = a.secret || apiKey(); if (!k) throw new Error('登入方式是「API 金鑰」，但還沒設定金鑰。請在工具列的「登入」填入金鑰，或改用訂閱登入。');
     // 從 Claude 桌面版的終端機啟動時，會繼承桌面版這個工作階段的登入變數，它們會蓋過金鑰
     for (const v of HOST_SESSION_VARS) delete env[v];
-  } else delete env.ANTHROPIC_API_KEY;
+    env.ANTHROPIC_API_KEY = k;
+  } else {
+    delete env.ANTHROPIC_API_KEY;
+    // 另外加的訂閱帳號：帶上它的權杖或它自己的登入資料夾，並拿掉繼承來的登入變數，免得用到這台電腦或桌面版的帳號
+    if (a.secret || a.dir) { for (const v of HOST_SESSION_VARS) delete env[v]; if (a.secret) env.CLAUDE_CODE_OAUTH_TOKEN = a.secret; else env.CLAUDE_CONFIG_DIR = a.dir; }
+  }
   return env;
 }
+// 每個 session 是用哪個帳號開的；換了帳號就不接續舊 session，改開新的並附上交接紀錄
+LOCAL.sessions = LOCAL.sessions || {};
+function noteSession(sid, acct) {
+  if (!sid || LOCAL.sessions[sid] === acct) return;
+  LOCAL.sessions[sid] = acct;
+  const ks = Object.keys(LOCAL.sessions); if (ks.length > 2000) for (const k of ks.slice(0, ks.length - 2000)) delete LOCAL.sessions[k];
+  saveLocal();
+}
+// 這個功能之前開的 session 沒有紀錄，當作內建的登入方式開的
+const canResume = sid => !sid || (LOCAL.sessions[sid] || (AUTH_MODES.includes(acctId()) ? acctId() : '')) === acctId();
+// 大樓只驅動使用者自己電腦上的官方 Claude Code（用他自己的登入）；--mock 是不呼叫 Claude 的模擬模式
 const ENGINE = MOCK ? 'mock' : 'claude-code';
 let engineError = '';
-let query = null;  // 模擬模式用假資料，其他時候在背景驅動本機的 Claude Code
+let query = null;  // 依引擎決定，見下方
 
 // 模擬模式：不呼叫 Claude，用假資料走完整個流程，方便測試介面
 const MOCK_DESIGN = '```json\n' + JSON.stringify({
@@ -78,8 +110,9 @@ async function* mockQuery({ prompt, options }) {
   }
   let result;
   if (/【設計大樓】/.test(prompt)) result = MOCK_DESIGN;
+  else if (/【總管摘要】/.test(prompt)) result = '```json\n' + JSON.stringify({ overall: '（模擬）各部門合起來會做出一頁式網站：研究部整理內容、設計部定版面、開發部實作、測試部驗證。', depts: Object.fromEntries([...prompt.matchAll(/^### ([\w-]+)｜/gm)].map(x => [x[1], '- （模擬）' + x[1] + ' 的重點一\n- 會動到 index.html、style.css'])), conflicts: ['（模擬）設計部和開發部對配色的假設不一樣'], decide: ['（模擬）作品集圖片要由主管提供'] }) + '\n```'; // 總管審核
   else if (/【方案提問】/.test(prompt)) result = '（模擬）會這樣規劃是因為專案裡已經有 `index.html` 與 `style.css`，直接沿用比較省工。\n\n- 依據：`README.md` 的專案說明\n- 設計部的配色還沒定，所以先用樣式變數保留彈性\n\n建議：如果你希望拆成多頁，可以叫我修改方案，把「會新增或修改的檔案」改成多個頁面。';
-  else if (/【目標提問】/.test(prompt)) result = '（模擬）這樣設定是因為計畫書第 3 節把**上線前**的人力放在設計與開發，所以先排這兩個部門。\n\n- 依據：`docs/company-plan.md` 導入時程\n- 推廣相關的目標等到第二階段才啟動\n\n建議：如果你想提早做行銷，可以叫我把行銷部的 Q1 目標往前移。';
+  else if (/【目標提問】/.test(prompt)) result = '（模擬）這樣設定是因為計畫書第 3 節把**上線前**的人力放在製作線，所以先排企劃與美術。\n\n- 依據：`docs/AI_COMPANY_PLAN_1029.md` 導入時程\n- 營運線等到 Phase 2 才啟動\n\n建議：如果你想提早做行銷，可以叫我把行銷部的 Q1 目標往前移。';
   else if (/【目標調整】|【目標規劃】/.test(prompt)) {
     const m = prompt.match(/```json\n([\s\S]*?)\n```/);
     let base = { goals: [{ id: 'g1', level: 'year', period: '2027', dept: 'company', title: '模擬年度目標', metric: '營收', target: '100 萬', due: '2027-10-31', parent: null, automation: '人' }], schedule: [{ id: 's1', title: '模擬里程碑', dept: 'company', start: '2026-12-01', end: '2026-12-01', kind: 'milestone' }] };
@@ -136,9 +169,9 @@ else engineError = '找不到 Claude Code。請安裝 Claude 桌面版或 Claude
 const runs = new Map(); // runId -> { canUseTool, signal }
 async function* cliQuery({ prompt, options }) {
   const runId = crypto.randomUUID();
-  runs.set(runId, { canUseTool: options.canUseTool, signal: options.abortController.signal });
+  runs.set(runId, { canUseTool: options.canUseTool, signal: options.abortController.signal, ask: options.askCtx });
   const mcp = { mcpServers: { tower: { type: 'http', url: `http://127.0.0.1:${PORT}/mcp/${runId}` } } };
-  // 大樓專用瀏覽器（只有 autoBrowserCaps 設定到的例行工作才會掛上）
+  // 大樓專用瀏覽器（只有需要讀／發 Threads、ChatGPT 網頁的例行工作才會掛上）
   if (options.browserHosts?.length) mcp.mcpServers.browser = { type: 'stdio', command: process.execPath, args: [path.join(ROOT, 'lib', 'browser-mcp.mjs')], env: { TOWER_BROWSER_PORT: String(BROWSER.port), TOWER_BROWSER_ALLOW: options.browserHosts.join(','), TOWER_PROJECT_DIR: options.cwd } };
   const args = ['-p', '--output-format', 'stream-json', '--verbose',
     '--permission-mode', options.permissionMode, '--max-turns', String(options.maxTurns),
@@ -146,6 +179,7 @@ async function* cliQuery({ prompt, options }) {
     '--mcp-config', JSON.stringify(mcp), '--strict-mcp-config',
     '--permission-prompt-tool', 'mcp__tower__approve'];
   if (options.model) args.push('--model', options.model);
+  if (options.advisorModel) args.push('--settings', JSON.stringify({ advisorModel: options.advisorModel }));
   if (options.permissionMode === 'bypassPermissions') args.push('--allow-dangerously-skip-permissions');
   if (options.resume) args.push('--resume', options.resume);
   if (options.allowedTools?.length) args.push('--allowedTools', ...options.allowedTools);
@@ -188,7 +222,12 @@ async function handleMcp(req, res, runId) {
   if (msg.id === undefined || msg.id === null) { res.writeHead(202); return res.end(); }
   if (msg.method === 'initialize') return reply({ protocolVersion: msg.params?.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'tower', version: '1.0.0' } });
   if (msg.method === 'ping') return reply({});
-  if (msg.method === 'tools/list') return reply({ tools: [{ name: 'approve', description: '把工具使用的權限請求交給大樓裡的主管決定', inputSchema: { type: 'object', properties: { tool_name: { type: 'string' }, input: { type: 'object' }, tool_use_id: { type: 'string' } }, required: ['tool_name', 'input'] } }] });
+  if (msg.method === 'tools/list') return reply({ tools: [{ name: 'approve', description: '把工具使用的權限請求交給大樓裡的主管決定', inputSchema: { type: 'object', properties: { tool_name: { type: 'string' }, input: { type: 'object' }, tool_use_id: { type: 'string' } }, required: ['tool_name', 'input'] } }, askToolDef] });
+  if (msg.method === 'tools/call' && msg.params?.name === ASK_TOOL) {
+    const run = runs.get(runId);
+    const text = await askBox.call(run?.ask, msg.params.arguments || {}, run?.signal);
+    return reply({ content: [{ type: 'text', text }] });
+  }
   if (msg.method === 'tools/call' && msg.params?.name === 'approve') {
     const run = runs.get(runId);
     const a = msg.params.arguments || {};
@@ -238,7 +277,7 @@ const TOWER_RULES = `
 - 只在目前的專案資料夾內工作，不要修改資料夾外的檔案。
 - 不要替其他部門做他們的工作；需要配合時寫在方案或報告裡。
 - 規劃階段只能閱讀與研究；方案經主管核准後才動手。
-- 讀檔、找檔、搜尋內容，請用內建的 Read、Glob、Grep 工具，不要用終端機指令（cat、ls、find、grep）。只讀的終端機指令會自動放行，但會寫入或修改的指令要主管批准。`;
+- 讀檔、找檔、搜尋內容，請用內建的 Read、Glob、Grep 工具，不要用終端機指令（cat、ls、find、grep）。只讀的終端機指令會自動放行，但會寫入或修改的指令要主管批准。` + ASK_RULE;
 const PERM_MODES = ['auto', 'manual', 'acceptEdits', 'bypassPermissions'];
 const PERM_LABEL = { auto: '自動', manual: '手動', acceptEdits: '接受編輯', bypassPermissions: '略過權限確認' };
 function permOf(b) { const m = apState(b).permMode; return PERM_MODES.includes(m) ? m : 'acceptEdits'; }
@@ -310,10 +349,16 @@ async function writeDoc(t, name, text) {
 /* ---------- 即時事件（SSE） ---------- */
 const clients = new Map(); // res -> { ext }
 /* ---------- 對外展示模式（Cloudflare 臨時入口） ---------- */
-// 從外面連進來的（不是 localhost）一律唯讀、要帶分享金鑰，而且只看得到開放展示的大樓
+// 從外面連進來的（不是 localhost）要帶分享金鑰，而且只看得到開放展示的大樓。
+// shareRequestBuildings 裡的大樓可以從外面提交需求；shareReviewBuildings 裡的可以審核方案（核准、退回、提問、追加）。
 const SHARE_FILE = path.join(ROOT, '.share-token');
 const SHARE_TOKEN = (() => { try { const t = fs.readFileSync(SHARE_FILE, 'utf8').trim(); if (t) return t; } catch {} const t = crypto.randomBytes(12).toString('base64url'); try { fs.writeFileSync(SHARE_FILE, t); } catch {} return t; })();
-const SHARE_BUILDINGS = () => CFG.shareBuildings || [];
+const SHARE_BUILDINGS = () => CFG.shareBuildings || ['threads'];
+const SHARE_REQUEST_BUILDINGS = () => (CFG.shareRequestBuildings || []).filter(id => SHARE_BUILDINGS().includes(id));
+const SHARE_REVIEW_BUILDINGS = () => (CFG.shareReviewBuildings || []).filter(id => SHARE_BUILDINGS().includes(id));
+// Cloudflare 臨時通道不支援 SSE，外部改用短輪詢 /api/events 拿同一組事件
+const eventHistory = [];
+let eventCursor = 0;
 const isExternal = req => !!req.headers['cf-connecting-ip'] || !/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(req.headers.host || '');
 function taskBuilding(id) {
   const t = tasks.get(id); if (t) return t.building;
@@ -322,11 +367,16 @@ function taskBuilding(id) {
 }
 function shareAllows(type, data) {
   if (type === 'approval_done' || type === 'state') return true;
+  if (type === 'tune' || type === 'posts' || type === 'calendar' || type === 'remind') return false; // 團隊調校的建議（含退回意見）、發文、行事曆、提醒只給主機
   const bid = data?.building || (data?.taskId ? taskBuilding(data.taskId) : null);
   return !!bid && SHARE_BUILDINGS().includes(bid);
 }
+let emitTap = null; // 總管審核看任務更新
 function emit(type, data) {
+  emitTap?.(type, data);
   const line = `event: ${type}\ndata: ${JSON.stringify(data)}\n\n`;
+  eventHistory.push({ id: ++eventCursor, type, data: JSON.parse(JSON.stringify(data ?? null)) });
+  if (eventHistory.length > 1000) eventHistory.shift();
   for (const [res, c] of clients) { if (c.ext && !shareAllows(type, data)) continue; res.write(line); }
 }
 function pushTask(t) { save(t); emit('task', t); if (t.goalId) { const b = buildings.find(x => x.id === t.building); if (b) emit('goals', { building: b.id, goals: goalsView(b) }); } }
@@ -344,6 +394,37 @@ function toolSummary(name, input = {}) {
   if (name === 'TodoWrite') return '更新待辦清單';
   return name;
 }
+// 批准請求要讓主管一看就懂：哪棟大樓、哪個部門、在做哪件事、要動什麼
+function toolAction(name, input = {}) {
+  const base = p => String(p || '').split(/[\\/]/).pop();
+  const cut = (s, n) => { s = String(s ?? '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+  if (name === 'Bash' || name === 'PowerShell') return input.description ? `執行指令「${cut(input.description, 50)}」` : `執行指令 ${cut(input.command, 60)}`;
+  if (name === 'Write') return `寫入檔案 ${base(input.file_path)}`;
+  if (name === 'Edit' || name === 'MultiEdit') return `修改檔案 ${base(input.file_path)}`;
+  if (name === 'NotebookEdit') return `修改筆記本 ${base(input.notebook_path)}`;
+  if (name === 'WebFetch') return `打開網頁 ${cut(input.url, 60)}`;
+  if (name === 'WebSearch') return `上網搜尋「${cut(input.query, 40)}」`;
+  const tool = String(name).replace(/^mcp__[^_]+__/, '');
+  const verb = /(^|__|_)(update|patch|set|edit)/i.test(tool) ? '修改' : /(create|add|insert|new)/i.test(tool) ? '新增' : /(delete|remove)/i.test(tool) ? '刪除' : /(publish|post|send|push|notify)/i.test(tool) ? '送出' : '';
+  const idKey = ['title', 'name', 'slug', 'id', 'postId', 'key', 'url', 'path'].find(k => input[k] != null && typeof input[k] !== 'object');
+  const fields = Object.keys(input).filter(k => k !== idKey && !/^(id|.*Id)$/.test(k)).slice(0, 4);
+  return `用 ${tool}${verb ? ' ' + verb : ''}${idKey ? `「${cut(input[idKey], 30)}」` : ''}${fields.length ? `（${fields.join('、')}）` : ''}`;
+}
+function deptLabel(b, d) {
+  if (!d || d === 'pm') return b?.pm?.name || '總管';
+  if (d === 'desk') return '日常助理';
+  const x = b ? deptsOf(b)[d] : null, no = String(x?.handbook || '').match(/(?:^|\/)(\d{2})-[^/]*$/)?.[1];
+  return x?.name ? (no ? no + ' ' + x.name : x.name) : d;
+}
+const askBox = createAsk({ emit: (t, d) => emit(t, d), context: q => { const c = approvalContext({ ...q, tool: ASK_TOOL_FULL, input: {} }); return { ...q, buildingName: c.buildingName, deptName: c.deptName, topic: c.topic, topicKind: c.topicKind }; } });
+function approvalContext(info) {
+  const b = bldOf(info.building), t = tasks.get(info.taskId) || autoTasks.get(info.taskId);
+  const deptName = deptLabel(b, info.dept);
+  const routine = !!t?.auto, topic = t ? String(t.title || '').replace(/^自動：/, '') : '';
+  const step = !routine && t?.rounds?.length ? String(t.rounds[t.rounds.length - 1].depts?.[info.dept]?.assignment || '').replace(/\s+/g, ' ').slice(0, 60) : '';
+  const action = toolAction(info.tool, info.input || {});
+  return { ...info, buildingName: b?.name || info.building || '', deptName, topic, topicKind: t ? (routine ? '例行工作' : '任務') : '', step, why: `${deptName}${topic ? `（${topic}）` : ''}要${action}` };
+}
 
 // 不管成功或失敗，都要通知畫面「這個人停下來了」，否則他會一直顯示工作中
 const BACKUP_ROOT = backupRoot(CFG, ROOT);
@@ -354,10 +435,25 @@ async function backupRun(args, when) {
     if (r.changed) console.log(`備份 ${b.id} ${when}：${r.id}（${r.changed} 個檔案，${r.ms}ms）`);
   } catch (e) { console.log(`備份失敗 ${b.id}：${e.message}`); emit('notice', { building: b.id, text: '備份失敗：' + e.message.slice(0, 120) }); }
 }
+// 顧問模型：部門用較快的模型執行方案時，遇到難的判斷可以先問顧問（預設 opus；tower.config.json 的 advisorModel 設成 null 就關掉）
+// 規劃階段本來就用 opus、例行工作步驟固定，都不帶顧問
+const ADVISOR = CFG.advisorModel === undefined ? 'opus' : CFG.advisorModel || null;
+let advisorOff = false; // 這台電腦的 Claude Code 不支援顧問時，自動關掉，之後不再帶
+const advisorFor = (t, mode, model) => ADVISOR && !advisorOff && mode === 'run' && !t.auto && model && !String(model).includes(ADVISOR) ? ADVISOR : null;
 async function runClaude(args) {
   await backupRun(args, '執行前');
-  try { const out = await runClaudeInner(args); await backupRun(args, '執行後'); return out; }
-  catch (e) { emit('activity', { building: args.t.building, taskId: args.t.id, dept: args.dept || 'pm', kind: 'end', summary: '中斷：' + String(e.message || e).slice(0, 60) }); await backupRun(args, '執行後（中斷）'); throw e; }
+  const authAt = Date.now(), authAcct = acctId(); // 這次用哪個帳號、什麼時候開始（登入守望用）
+  try {
+    const out = await runClaudeInner(args).catch(e => {
+      if (!/advisor/i.test(String(e.message)) || !advisorFor(args.t, args.mode, args.model || CFG.model)) throw e;
+      advisorOff = true; console.log('顧問模型無法使用，先關掉再重跑一次：' + String(e.message).slice(0, 160));
+      return runClaudeInner(args);
+    });
+    if (!out.cost && String(out.text || '').length < 400 && AUTHW?.isAuthError(out.text)) throw new Error(out.text); // 登入失效有時會包成「成功」回來，不能當成做完
+    AUTHW?.ok({ acct: authAcct, startedAt: authAt });
+    await backupRun(args, '執行後'); return out;
+  }
+  catch (e) { if (AUTHW?.report(e, { acct: authAcct, via: args.t.title || '' })) e = new Error('Claude 登入失效，這一步沒有做完。請在大樓的「登入」重新登入後再重試'); emit('activity', { building: args.t.building, taskId: args.t.id, dept: args.dept || 'pm', kind: 'end', summary: '中斷：' + String(e.message || e).slice(0, 60) }); await backupRun(args, '執行後（中斷）'); throw e; }
 }
 async function runClaudeInner({ t, dept, prompt, mode, resume, phaseName = '', label, model, browser, system }) {
   if (!query) throw new Error(engineError);
@@ -374,7 +470,7 @@ async function runClaudeInner({ t, dept, prompt, mode, resume, phaseName = '', l
     if ((toolName === 'Bash' || toolName === 'PowerShell') && isReadOnlyCommand(toolName, input?.command)) return { behavior: 'allow', updatedInput: input };
     // 其餘工具（主要是 Bash）交給主管在大樓裡批准
     const id = crypto.randomUUID();
-    const info = { id, taskId: t.id, building: t.building, dept: who, tool: toolName, summary: toolSummary(toolName, input), input: (toolName === 'Bash' || toolName === 'PowerShell') ? { command: input.command, description: input.description } : input, createdAt: Date.now() };
+    const info = approvalContext({ id, taskId: t.id, building: t.building, dept: who, tool: toolName, summary: toolSummary(toolName, input), input: (toolName === 'Bash' || toolName === 'PowerShell') ? { command: input.command, description: input.description } : input, createdAt: Date.now() });
     emit('approval', info);
     const decision = await new Promise(resolve => {
       approvals.set(id, { ...info, resolve });
@@ -391,26 +487,40 @@ async function runClaudeInner({ t, dept, prompt, mode, resume, phaseName = '', l
     abortController: rt.abort,
     maxTurns: planning ? (CFG.maxTurnsPlan || 25) : (CFG.maxTurnsRun || 80),
     permissionMode: planning ? 'default' : permOf(b) === 'manual' ? 'default' : permOf(b),
-    allowedTools: planning ? READ_TOOLS.filter(x => x !== 'TodoWrite') : permOf(b) === 'manual' ? READ_TOOLS : AUTO_ALLOW,
+    allowedTools: [...(planning ? READ_TOOLS.filter(x => x !== 'TodoWrite') : permOf(b) === 'manual' ? READ_TOOLS : AUTO_ALLOW), ASK_TOOL_FULL],
+    askCtx: { taskId: t.id, building: t.building, dept: who, auto: !!t.auto },
     disallowedTools: planning ? [...WRITE_TOOLS, 'Bash', 'PowerShell', ...NEVER] : NEVER,
     canUseTool,
-    systemPrompt: { type: 'preset', preset: 'claude_code', append: system || (dept ? deptSystem(b, dept) : pmSystem(b, !!t.auto)) },
+    systemPrompt: { type: 'preset', preset: 'claude_code', append: system || (dept ? deptSystem(b, dept) : pmSystem(b, !!t.auto)) + (t.auto ? '' : THEME.lessons(b.id, who)) }, // 主管給過的評分、退回意見
   };
   if (browser?.length && !planning) { options.browserHosts = browser; options.allowedTools = [...options.allowedTools, 'mcp__browser']; }
+  const dperm = TUNE.lockTools(b, dept, options, planning); // 部門權限：只讀／可寫檔（可跑指令＝照整棟）
   const useModel = model || CFG.model || null;
   if (useModel) options.model = useModel;
+  if (CLAUDE_PATH) options.pathToClaudeCodeExecutable = CLAUDE_PATH;
   if (ENGINE !== 'mock') options.env = authEnv(); // 依登入方式決定帶不帶 API 金鑰
+  const acct = acctId(); let sent = prompt; // 對話紀錄只記原本的指示，交接紀錄不重複疊進去
+  if (resume && !canResume(resume)) { // 換了帳號：不接續，開新對話並附上之前的紀錄
+    const h = handoffNote(t, who); if (h) sent = h + prompt;
+    resume = null; phaseName += `（換成「${acctLabel(acct)}」帳號，開新對話接手）`;
+  }
+  const longCtx = resume ? TUNE.tooLong(t, resume) : 0; // 接續的對話太長：開新對話，只帶交接重點，省額度
+  if (longCtx) { const h = handoffNote(t, who, 'long'); if (h) { sent = h + prompt; resume = null; phaseName += `（之前的對話已經約 ${Math.round(longCtx / 1000)}k token，開新對話接手，省額度）`; } }
   if (resume) options.resume = resume;
   if (CFG.maxBudgetUsdPerRun) options.maxBudgetUsd = CFG.maxBudgetUsdPerRun;
 
-  let sessionId = resume || null, text = '', cost = 0, files = new Set(), lastText = '';
+  let sessionId = resume || null, text = '', cost = 0, files = new Set(), lastText = '', ctxNow = 0; const tok = TUNE.tokCounter(); // tok：這次用了多少 TOKEN
   emit('activity', { building: t.building, taskId: t.id, dept: who, kind: 'start', mode, summary: label?.[0] || (planning ? '開始規劃' : '開始執行') });
   const rn = t.rounds.length;
-  conv(t, rn, who, { role: 'phase', text: phaseName + (useModel ? `（模型：${useModel}${planning ? '' : '，權限：' + PERM_LABEL[permOf(b)]}）` : '') });
+  const advisor = advisorFor(t, mode, useModel); if (advisor) options.advisorModel = advisor;
+  conv(t, rn, who, { role: 'phase', text: phaseName + (useModel ? `（模型：${useModel}${advisor ? '，顧問：' + advisor : ''}${planning ? '' : '，權限：' + PERM_LABEL[permOf(b)] + (dperm ? '／部門' + DEPT_PERM_LABEL[dperm] : '')}）` : '') });
   conv(t, rn, who, { role: 'user', text: prompt });
-  for await (const msg of query({ prompt, options })) {
+  try {
+  for await (const msg of query({ prompt: sent, options })) {
     if (msg.session_id) sessionId = msg.session_id;
     if (msg.type === 'assistant') {
+      tok.see(msg);
+      const cu = TUNE.ctxOfUsage(msg.message?.usage); if (cu) ctxNow = cu; // 這次呼叫模型時對話有多長
       for (const blk of msg.message?.content || []) {
         if (blk.type === 'tool_use') {
           conv(t, rn, who, { role: 'tool', name: blk.name, summary: toolSummary(blk.name, blk.input), input: clip(JSON.stringify(blk.input, null, 1), 2000) });
@@ -431,11 +541,16 @@ async function runClaudeInner({ t, dept, prompt, mode, resume, phaseName = '', l
         conv(t, rn, who, { role: 'result', error: !!blk.is_error, text: clip(out, 2500) });
       }
     } else if (msg.type === 'result') {
-      cost = msg.total_cost_usd || 0;
+      cost = msg.total_cost_usd || 0; tok.done(msg);
       if (msg.subtype === 'success') text = msg.result || lastText;
       else throw new Error(({ error_max_turns: '超過回合上限', error_max_budget_usd: '超過預算上限', error_during_execution: '執行時發生錯誤' }[msg.subtype] || msg.subtype) + (msg.errors ? '：' + JSON.stringify(msg.errors).slice(0, 300) : ''));
     }
   }
+  } finally {
+    TUNE.noteCtx(t, sessionId, ctxNow);
+    TUNE.record(b, { at: Date.now(), kind: t.auto ? 'auto' : String(t.id).startsWith('setup-') ? 'setup' : 'task', task: t.id, title: t.title, who, model: useModel || '', phase: phaseName, cost, ctx: ctxNow, ...(tok.get() ? { tok: tok.get() } : {}), ...(longCtx ? { fresh: longCtx } : {}) }); // 花費紀錄（失敗的也記，錢一樣花了）
+  }
+  noteSession(sessionId, acct);
   t.cost = (t.cost || 0) + cost;
   emit('activity', { building: t.building, taskId: t.id, dept: who, kind: 'end', summary: label?.[1] || (planning ? '方案完成' : '執行完成') });
   return { text: text || lastText, sessionId, cost, files: [...files] };
@@ -448,6 +563,23 @@ function conv(t, rn, who, entry) {
   fs.mkdirSync(path.dirname(f), { recursive: true });
   fs.appendFileSync(f, JSON.stringify(entry) + '\n');
   emit('conv', { taskId: t.id, round: rn, dept: who, entry });
+}
+// 換帳號接手用：這個任務裡這個部門（或 PM）之前每一輪的對話，只留指示、回覆和改過的檔案
+function handoffNote(t, who, why = 'account') {
+  const dir = path.dirname(convFile(t, 0, who)), lines = [];
+  let fns = []; try { fns = fs.readdirSync(dir).filter(f => f.endsWith(`-${who}-對話.jsonl`)).sort((a, b) => parseInt(a.slice(1)) - parseInt(b.slice(1))); } catch { return ''; }
+  for (const fn of fns) {
+    let rows = []; try { rows = fs.readFileSync(path.join(dir, fn), 'utf8').split('\n').filter(Boolean).map(s => JSON.parse(s)); } catch { continue; }
+    lines.push(`## 第 ${parseInt(fn.slice(1))} 輪`);
+    for (const e of rows) {
+      if (e.role === 'user') lines.push('【給你的指示】\n' + clip(e.text, 3000));
+      else if (e.role === 'assistant') lines.push('【你的回覆】\n' + clip(e.text, 3000));
+      else if (e.role === 'tool' && WRITE_TOOLS.includes(e.name)) lines.push('（改了檔案：' + e.summary + '）');
+    }
+  }
+  if (!lines.length) return '';
+  let s = lines.join('\n\n'); if (s.length > 16000) s = '…（前面省略）\n' + s.slice(-16000);
+  return `（${why === 'long' ? '之前的對話太長了，為了省額度，大樓開了新的對話' : '大樓換了 Claude 帳號，所以這是新的對話'}。下面是你在這個任務之前的對話紀錄，請接著做：已經完成的不要重做，檔案以專案裡現在的內容為準。）\n<之前的紀錄>\n${s}\n</之前的紀錄>\n\n這一次的指示：\n`;
 }
 function logTo(t, who, line) {
   const r = t.rounds[t.rounds.length - 1];
@@ -470,7 +602,13 @@ function deptCatalog(b) {
 function extractJson(s) {
   const m = s.match(/```json\s*([\s\S]*?)```/) || s.match(/(\{[\s\S]*\})/);
   if (!m) throw new Error('PM 沒有回傳可解析的分工 JSON');
-  return JSON.parse(m[1]);
+  try { return JSON.parse(m[1]); } catch (e) {
+    // 模型常見的小錯：換行後漏了逗號、最後一項多一個逗號、用了全形引號。修好再試一次，修不好就照原本的錯誤回報
+    const fixed = m[1].replace(/[“”]/g, '"')
+      .replace(/("|\]|\}|\d|true|false|null)([ \t]*\r?\n\s*")/g, '$1,$2')
+      .replace(/,(\s*\r?\n\s*[}\]])/g, '$1');
+    try { return JSON.parse(fixed); } catch { throw e; }
+  }
 }
 function history(t) {
   return t.rounds.slice(0, -1).map(r => `### 第 ${r.n} 輪需求\n${r.text}\n${r.summary ? '#### 總報告摘要\n' + r.summary.slice(0, 2500) : ''}`).join('\n\n');
@@ -501,7 +639,14 @@ levels 是每個部門這次工作的難易度，決定執行時用哪個模型�
   try {
     const out = await runClaude({ t, dept: null, prompt, mode: 'plan', resume: t.pmSession, phaseName: r.n > 1 ? 'PM 安排追加需求' : 'PM 分工', model: MODELS.plan });
     t.pmSession = out.sessionId;
-    const j = extractJson(out.text);
+    let j;
+    try { j = extractJson(out.text); } catch (e) {
+      // 格式還是壞的：請 PM 只把同一份分工重新輸出成正確 JSON（不重做分工）
+      if (rtAborted(t)) throw e;
+      const fix = await runClaude({ t, dept: null, prompt: `你剛才回的分工 JSON 格式有錯（${e.message}）。請把同一份分工重新輸出成正確的 JSON（放在 \`\`\`json 區塊中），每個欄位之間都要有逗號，不要改內容、不要做別的事。`, mode: 'plan', resume: t.pmSession, phaseName: 'PM 修正分工格式', model: MODELS.standard });
+      t.pmSession = fix.sessionId || t.pmSession;
+      j = extractJson(fix.text);
+    }
     const stages = (j.stages || []).map(g => g.filter(d => KEYS.includes(d))).filter(g => g.length);
     if (!stages.length) throw new Error('PM 沒有安排任何部門');
     if (r.n === 1 && j.title) t.title = String(j.title).slice(0, 30);
@@ -530,6 +675,10 @@ async function deptPlan(t, dept, feedback) {
     t.sessions[dept] = out.sessionId;
     d.plan = out.text; d.edited = null; d.status = 'review'; d.planVersion = (d.planVersion || 0) + 1;
     d.planFile = await writeDoc(t, `r${r.n}-${dept}-plan-v${d.planVersion}.md`, d.plan);
+    // 擁有者 11-28：沒說要審就直接執行（部門設定＋交辦時講的話，見 lib/plan-review.mjs）
+    const nr = needsReview({ roundText: r.text, setting: planModeOf(bldOf(t.building), dept), revising: !!feedback, auto: !!t.auto });
+    d.reviewWhy = nr.why; d.autoApproved = null; // 改過的版本要你審：不能沿用上一版「直接執行」的標記
+    if (!nr.review) { d.autoApproved = nr.why; logTo(t, dept, `方案直接執行（${nr.why}）`); return review(t, dept, 'approve', {}); }
     refreshStatus(t); pushTask(t);
   } catch (e) {
     if (rtAborted(t)) return;
@@ -552,11 +701,13 @@ async function review(t, dept, action, body) {
     if (d.status !== 'review') throw new Error('這份方案目前不能核准');
     if (body.text && body.text.trim() !== (d.plan || '').trim()) { d.edited = body.text; d.planFile = await writeDoc(t, `r${r.n}-${dept}-plan-v${d.planVersion}-主管修改.md`, body.text); }
     d.status = 'approved'; d.approvedAt = Date.now();
+    try { TUNE.onReview(t, dept, 'approve', { manual: !d.autoApproved && !body.auto, edited: !!d.edited, d }); } catch (e) { console.log('團隊調校：' + e.message); } // 信任一級一級給、退回意見記成規則
     refreshStatus(t); pushTask(t);
     maybeExecute(t);
   } else if (action === 'revise') {
     if (!body.feedback?.trim()) throw new Error('請寫下修改意見');
     d.feedback = [...(d.feedback || []), { at: Date.now(), text: body.feedback }];
+    try { TUNE.onReview(t, dept, 'revise', { d }); } catch {}
     if (d.qa?.length) d.qa.push({ role: 'sys', text: '主管要求修改方案（v' + (d.planVersion || 1) + '）', at: Date.now() });
     deptPlan(t, dept, body.feedback);
   } else if (action === 'retry') {
@@ -606,7 +757,7 @@ ${q3}
 需要時可以先閱讀專案裡的檔案再回答。`;
   try {
     let out = null;
-    if (sid0) { try { out = await runClaude({ t, dept, prompt: ask, mode: 'plan', resume: sid0, phaseName: '回答主管的提問', label, model: MODELS.standard }); } catch (e) { if (rtAborted(t)) throw e; out = null; } }
+    if (sid0 && canResume(sid0)) { try { out = await runClaude({ t, dept, prompt: ask, mode: 'plan', resume: sid0, phaseName: '回答主管的提問', label, model: MODELS.standard }); } catch (e) { if (rtAborted(t)) throw e; out = null; } }
     if (!out || !String(out.text || '').trim()) out = await runClaude({ t, dept, prompt: full, mode: 'plan', resume: null, phaseName: '回答主管的提問（重新開始）', label, model: MODELS.standard });
     else if (out.sessionId && t.sessions[dept] === sid0 && d.status === 'review' && d.planVersion === v0) t.sessions[dept] = out.sessionId;
     d.qa.push({ role: 'dept', text: String(out.text || '').trim() || '（沒有回答）', at: Date.now(), v: v0 || 1 });
@@ -645,7 +796,7 @@ async function deptExecute(t, dept, handoff) {
   const r = t.rounds[t.rounds.length - 1], d = r.depts[dept];
   d.status = 'running'; d.startedAt = Date.now(); pushTask(t);
   const plan = d.edited || d.plan;
-  const prompt = `主管已核准你的方案${d.edited ? '（主管有修改，請以這個版本為準）' : ''}，請開始執行：
+  const prompt = `${d.autoApproved ? `你的方案直接執行（${d.autoApproved}，不用等主管審）` : '主管已核准你的方案'}${d.edited ? '（主管有修改，請以這個版本為準）' : ''}，請開始執行：
 """
 ${plan}
 """
@@ -713,7 +864,7 @@ const today = () => { const d = new Date(); return d.getFullYear() + '-' + Strin
 const GOAL_FMT = `{
   "reply": "回覆主管的話（2~4 句：你做了什麼、有什麼要提醒）",
   "summary": "整份目標怎麼拆的（3~5 句）",
-  "changes": ["這次的變動，一句一項，例如：新增 設計部 11 月目標「…」"],
+  "changes": ["這次的變動，一句一項，例如：新增 美術部 11 月目標「…」"],
   "goals": [
     { "id": "g1", "level": "year", "period": "2026", "dept": "company", "title": "目標", "metric": "衡量方式", "target": "目標值", "due": "YYYY-MM-DD", "parent": null, "automation": "自動|核可|人" }
   ],
@@ -722,10 +873,10 @@ const GOAL_FMT = `{
   ]
 }`;
 const slimGoal = x => ({ id: x.id, level: x.level, period: x.period, dept: x.dept, title: x.title, metric: x.metric, target: x.target, due: x.due, parent: x.parent, automation: x.automation, ...(x.byBoss ? { byBoss: true } : {}) });
-// feedback 為空：從計畫書重新拆解；有 feedback：派 PM 依主管的話調整目前版本（草案優先）
+// feedback 為空：從計畫書重新拆解；有 feedback：派營運總管依主管的話調整目前版本（草案優先）
 async function importGoals(b, feedback) {
   const g = loadGoals(b);
-  if (g.status === 'drafting' || g.asking) throw new Error((b.pm?.name || 'PM') + '正在處理中，等他完成再交辦');
+  if (g.status === 'drafting' || g.asking) throw new Error('營運總管正在處理中，等他完成再交辦');
   g.chat = g.chat || [];
   const base = g.draft || (g.goals.length ? { goals: g.goals, schedule: g.schedule, summary: g.summary } : null);
   const adjusting = !!(feedback && base);
@@ -748,7 +899,7 @@ async function importGoals(b, feedback) {
 - 沒寫日期的，依合理順序推估，並在 title 後面加「（推估）」。
 - 只輸出 JSON，不要修改任何檔案。`;
   const prompt = adjusting
-    ? `【目標調整】今天是 ${today()}。你是${b.pm?.name || 'PM'}，主管要調整公司的目標與排程。
+    ? `【目標調整】今天是 ${today()}。你是營運總管，主管要調整公司的目標與排程。
 
 主管這次說：
 """
@@ -792,7 +943,7 @@ ${rules}
     g.chat.push({ role: 'chief', text: String(j.reply || (noChange ? '這次不需要調整。' : '已依你的意見調整，請審核。')), changes, at: Date.now(), taskId: t.id, draft: !noChange });
     if (noChange) g.status = back;
     else {
-      if (!goals.length) throw new Error((b.pm?.name || 'PM') + '回傳的目標是空的');
+      if (!goals.length) throw new Error('營運總管回傳的目標是空的');
       g.draft = { summary: j.summary || base?.summary || '', goals, schedule, changes, at: Date.now(), from: adjusting ? (g.draft ? 'draft' : 'approved') : 'plan' };
       g.status = 'review';
       await writeDoc(t, '目標草案.json', JSON.stringify(g.draft, null, 1));
@@ -803,10 +954,10 @@ ${rules}
   }
   saveGoals(b);
 }
-// 只提問：PM 用文字回答，不動目標與草案
+// 只提問：營運總管用文字回答，不動目標與草案
 async function askGoals(b, text) {
   const g = loadGoals(b);
-  if (g.status === 'drafting' || g.asking) throw new Error((b.pm?.name || 'PM') + '正在處理上一件事');
+  if (g.status === 'drafting' || g.asking) throw new Error('營運總管正在處理上一件事');
   g.chat = g.chat || [];
   g.chat.push({ role: 'user', text, at: Date.now(), ask: true });
   const t = { id: 'goals-' + Date.now().toString(36), building: b.id, title: '目標提問', rounds: [{ n: 1, depts: {} }], cost: 0 };
@@ -836,7 +987,7 @@ ${JSON.stringify({ goals: base.goals.map(slimGoal), schedule: base.schedule })}
 需要時可以讀計畫書 \`${g.source || b.plan || ''}\` 或部門手冊。`;
   try {
     let out;
-    if (g.session) { try { out = await runClaude({ t, dept: null, prompt: ask, mode: 'plan', resume: g.session, phaseName: '回答主管的提問', model: MODELS.standard }); } catch { out = null; } }
+    if (g.session && canResume(g.session)) { try { out = await runClaude({ t, dept: null, prompt: ask, mode: 'plan', resume: g.session, phaseName: '回答主管的提問', model: MODELS.standard }); } catch { out = null; } }
     if (!out || !String(out.text || '').trim()) out = await runClaude({ t, dept: null, prompt: full, mode: 'plan', resume: null, phaseName: '回答主管的提問', model: MODELS.standard });
     g.session = out.sessionId || g.session; g.cost = (g.cost || 0) + (out.cost || 0);
     g.chat.push({ role: 'chief', text: String(out.text || '').trim() || '（沒有回答）', at: Date.now(), taskId: t.id, ask: true });
@@ -878,7 +1029,7 @@ function apSave(b) {
   emit('autopilot', { building: b.id, view: apView(b) });
 }
 /* ---------- 專案的待核可清單 → 大樓「需要你處理」 ---------- */
-// 各部門把要擁有者決定的事寫進專案自己的待核可清單（預設找專案根目錄的 approvals.md 或 docs/approvals.md，也可以用大樓設定 approvals 指定）。
+// 各部門把要擁有者決定的事寫進專案自己的待核可清單（例如 approvals.md）。
 // 大樓讀「待擁有者」「置頂」段的表格，每一列變成一個工作項目；擁有者在大樓回覆後，派 PM 照手冊落地。
 /* ---------- 部門自主程度、部長、總管交辦 ---------- */
 // 保守 < 正常 < 自主 < 放行。放行＝部門的問題全由部門自己解決；但下面的固定規則永遠要守，自己拍板的事一定要回報。
@@ -893,8 +1044,9 @@ const AUTONOMY_NOTE = {
 const FIXED_RULES = `固定規則（不管自主程度多高都不能跳過）：
 - 不輸入任何帳號密碼或金鑰；不花錢、不簽約、不寄信或私訊給外部的人。
 - 正式上線、刪除資料、對外公開的內容，手冊規定要擁有者核可的照舊核可（擁有者另外授權的例外照授權）。
-- 需要擁有者親自確認的成果（例如視覺、操作手感、對外文案）一定要他看過才算完成：做完在待核可清單放一列「請你看」，附上檔案或網址；等他看的期間可以先做別的。自動測試只能證明功能沒壞，不能代替他看。
-- 手冊裡的安全紅線照舊。${(CFG.fixedRules || []).map(x => '\n- ' + x).join('')}`;
+- 遊戲的美術、動態、操作手感（好不好看、順不順手）一定要擁有者親自看過才算完成：做完在待核可清單放一列「請你看」，附上檔案或工坊網址；等他看的期間可以先做別的。自動測試只能證明功能沒壞，不能代替他看。
+- 手冊裡的安全紅線照舊，例如 18+ 文字只用地端模型、私訊不由 AI 發送。`;
+function planModeOf(b, id) { const v = (b && apState(b).planReview?.[id]) || (b && deptsOf(b)[id]?.planReview); return PLAN_MODES.includes(v) ? v : 'direct'; }
 function levelOf(b, id) { const v = apState(b).autonomy?.[id] || deptsOf(b)[id]?.autonomy; return AUTONOMY.includes(v) ? v : 'normal'; }
 function deptExtra(b, dept) {
   const d = deptsOf(b)[dept]; if (!d) return '';
@@ -903,7 +1055,7 @@ function deptExtra(b, dept) {
 ## 部長與自主程度（大樓設定）
 你同時是${d.name}的部長，帶 ${d.members || 2} 位成員。開工前先由你決定部門內分工：這件事拆成哪幾塊、每塊交給哪位成員、先後順序，在報告開頭用一兩行寫出分工。每塊只用需要的檔案（最少又足夠）。部門內的取捨由你拍板，範圍照下面的自主程度。
 ${AUTONOMY_NOTE[levelOf(b, dept)]}
-${FIXED_RULES}`;
+${FIXED_RULES}` + TUNE.rulesNote(b, dept); // 主管退回方案時講過、記進手冊的規則
 }
 function pmExtra(b) {
   const ds = deptsOf(b), ids = Object.keys(ds), free = ids.filter(id => ['autonomous', 'release'].includes(levelOf(b, id)));
@@ -1031,7 +1183,7 @@ function autoCommit(b, files, title, deptName, model) {
 }
 const b0 = t => buildings.find(x => x.id === t.building);
 function approvalsFile(b) {
-  for (const rel of [b.approvals, 'approvals.md', 'docs/approvals.md'].filter(Boolean)) {
+  for (const rel of [b.approvals, 'approvals.md', 'art-src/_progress/00-approvals.md', 'docs/approvals.md'].filter(Boolean)) {
     const f = path.resolve(b.dir, rel); if (fs.existsSync(f)) return f;
   }
   return null;
@@ -1058,7 +1210,7 @@ function ownerItems(b) {
   }
   return { file: path.relative(b.dir, f).split(path.sep).join('/'), items };
 }
-// 有角色資料的專案（大樓設定 characters）：從專案資料找角色中文名 → 代號，卡片上的工坊按鈕就能直接開那個角色
+// 遊戲專案：從專案資料找角色中文名 → 代號，卡片上的工坊按鈕就能直接開那個角色
 const charCache = new Map();
 function charIndex(b) {
   const c = b.characters; if (!c) return null;
@@ -1103,11 +1255,11 @@ function ownerReply(b, key, text) {
 
 擁有者原話：「${text}」${qaNote(st.qa?.[key])}
 
-請照你的手冊把這個決定落地：
+請照你的手冊把這個決定落地（看總管手冊與相關部門手冊裡「決定落地」的做法）：
 1. 照他的原話做；他改了字就一字不改套用。他的話不清楚、或只回答了一部分，不要猜：把該列「你要做的事」改寫成新的問題留在原處，其他能落地的先落地。
 2. 落地完成後，把該列從「待擁有者」（或置頂）移到「已決定」，寫上原話和落地到哪；其他列重新編號。
-3. 更新相關檔案，在相關部門手冊的收件匣加列通知他們接下來要做什麼。
-4. 需要對外發布的內容，照手冊排進發布排程；有時效的，預定時間寫「立刻」、狀態「待發」。你自己不發布任何東西。
+3. 更新相關檔案，在相關部門手冊 §8 收件匣加列通知他們接下來要做什麼。
+4. 需要發布的（貼文、留言、回覆）照發布部手冊排進發布排程；有時效的（留言、回覆、已到時段的貼文）預定時間寫「立刻」、狀態「待發」。你自己不發布任何東西。
 5. 不要 commit。最後用繁體中文兩三句回報做了什麼。` };
   apEnqueue(b, r, n, true);
   return st.replies[key];
@@ -1155,15 +1307,16 @@ function afterReplyCheck(b, after) {
 }
 
 function routinesOf(b) {
+  const extra = [];
   for (const rel of [b.routines, 'docs/team/routines.json', 'docs/ai-team/routines.json'].filter(Boolean)) {
     const f = path.resolve(b.dir, rel);
     let j; try { j = JSON.parse(fs.readFileSync(f, 'utf8')); } catch { continue; }
-    // 例行工作表裡用 PM 自己的代號（例如 chief）時，當成 PM（大廳的總管）
+    // 例行工作表裡用 PM 自己的代號（例如 th-chief）時，當成 PM（大廳的總編輯）
     const pmId = b.pm?.agentFile ? path.basename(b.pm.agentFile, '.md') : null;
     const routines = (j.routines || []).filter(r => r && r.id && r.time && r.dept).map(r => (pmId && r.dept === pmId) || ['chief', 'pm-chief'].includes(r.dept) ? { ...r, dept: 'pm' } : r);
-    return { ...j, file: rel, routines };
+    return { ...j, file: rel, routines: [...routines, ...extra] };
   }
-  return null;
+  return extra.length ? { timezone: 'Asia/Taipei', file: null, routines: extra } : null;
 }
 function nowIn(tz) {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: tz || 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', weekday: 'short', hour12: false }).formatToParts(new Date()).map(x => [x.type, x.value]));
@@ -1181,21 +1334,34 @@ function routineTier(r) {
   if (r.model) return null;
   if (r.tier && MODELS[r.tier]) return r.tier;
   const t = String(r.title || '') + ' ' + String(r.id || '');
-  if (/週計畫|選題|提案|規劃|排程|月回顧|月報|計畫|plan|pitch/i.test(t)) return 'plan';
-  if (CFG.deptTiers?.[r.dept] && MODELS[CFG.deptTiers[r.dept]]) return CFG.deptTiers[r.dept];
-  if (/快照|對帳|檢查|插隊|簡報|排進|check|snapshot/i.test(t)) return 'light';
+  if (/週計畫|選題|提案|規劃|排程|AITALK|月回顧|月報|計畫|plan|pitch/i.test(t)) return 'plan';
+  if (['th-data', 'th-publish', 'th-engage', 'cyb-data'].includes(r.dept) || /快照|對帳|檢查|插隊|簡報|排進|check|snapshot/i.test(t)) return 'light';
+  if (['th-maker'].includes(r.dept)) return 'heavy';
   return 'standard';
 }
+const TUNE = createTune({ CFG, buildings, tasks, deptsOf, apState, apSave, towerDir, emit: (ty, da) => emit(ty, da), planModeOf, permOf, budgetOf, levelOf, routinesOf, routineTier, MODELS, READ_TOOLS, WRITE_TOOLS, configDirs: () => [path.join(os.homedir(), '.claude'), ...accounts().map(a => a.dir).filter(Boolean)] });
 // 需要瀏覽器的能力：背景執行開不了瀏覽器，時間到時改成提醒主管，請桌面版 Claude 用瀏覽器做
-const BROWSER_CAPS = new Set(CFG.browserCaps || ['browser', 'owner', 'local-model']);
-// 地端模型的工作（例如只能在本機處理的敏感內容）：大樓只有雲端 AI，永遠不派給 Claude，也不產生給 Claude 的指令
+const BROWSER_CAPS = new Set(CFG.browserCaps || ['chatgpt-browser', 'threads-read', 'threads-publish', 'comfyui', 'owner', 'local-model']);
+// 地端模型的工作（例如 18+）：大樓只有雲端 AI，永遠不派給 Claude，也不產生給 Claude 的指令
 const LOCAL_ONLY = new Set(['local-model']);
 // 大樓專用瀏覽器：這些能力改由背景部門自己用大樓瀏覽器做，不用再交給桌面版 Claude
 const BROWSER = browserConfig(CFG, ROOT);
 // 人物看網頁時，放大螢幕顯示那個網頁的真實畫面（另開無頭瀏覽器、空的設定檔，不帶任何登入）
 const PAGESHOT = createPageShot(BROWSER.exe, path.join(os.tmpdir(), 'ai-team-tower-pageshot-' + PORT));
 process.on('exit', () => PAGESHOT.close());
-const AUTO_BROWSER = CFG.autoBrowserCaps || {};
+// 硬碟或檔案的錯誤（寫滿、被鎖住、沒權限）只記下來，不要讓整棟大樓停掉；其他沒接住的錯誤照舊停機
+const IO_ERR = new Set(['ENOSPC', 'EDQUOT', 'EIO', 'EBUSY', 'EPERM', 'EACCES', 'EMFILE', 'ENFILE', 'ENOENT', 'EEXIST', 'ENOTEMPTY', 'EROFS']);
+const ioErrSeen = new Map();
+process.on('uncaughtException', (e, origin) => {
+  if (e && IO_ERR.has(e.code) && e.syscall) {
+    const k = e.code + ' ' + e.syscall, now = Date.now();
+    if (now - (ioErrSeen.get(k) || 0) > 60e3) { ioErrSeen.set(k, now); console.error(`[檔案錯誤，大樓繼續跑] ${e.code === 'ENOSPC' ? '硬碟滿了，' : ''}${e.message}\n${(e.stack || '').split('\n').slice(1, 4).join('\n')}`); }
+    return;
+  }
+  console.error(origin === 'unhandledRejection' ? '沒接住的 Promise 錯誤：' : '沒接住的錯誤：', e);
+  process.exit(1);
+});
+const AUTO_BROWSER = CFG.autoBrowserCaps || { 'threads-read': ['threads.com', 'threads.net'], 'threads-publish': ['threads.com', 'threads.net'], 'chatgpt-browser': ['chatgpt.com', 'chat.openai.com', 'openai.com', 'oaiusercontent.com'] };
 function browserHostsOf(r) {
   const req = (r.requires || []).filter(c => BROWSER_CAPS.has(c));
   if (!req.length || !BROWSER.enabled || !BROWSER.exe || !req.every(c => AUTO_BROWSER[c])) return null;
@@ -1208,13 +1374,17 @@ checkBrowser(); setInterval(checkBrowser, 15e3);
 const BROWSER_NOTE = `
 
 ---
-這一輪你可以自己用「大樓瀏覽器」，不用等擁有者或桌面版 Claude：工具名稱是 mcp__browser__ 開頭（open、read、links、find、click、type、key、scroll、screenshot、upload、wait）。這是大樓專用的瀏覽器視窗，擁有者已經在裡面登入。手冊裡寫「用瀏覽器做」的步驟，這一輪都由你用這個瀏覽器做。
+這一輪你可以自己用「大樓瀏覽器」，不用等擁有者或桌面版 Claude：工具名稱是 mcp__browser__ 開頭（open、read、links、find、click、type、key、scroll、screenshot、upload、save_image、save_page_image、wait）。save_image 把公開網頁上的來源圖存進專案資料夾，再用 upload 交給 ChatGPT；ChatGPT 生成的圖用 save_page_image 存原檔。這是大樓專用的 Brave 視窗，擁有者已經在裡面登入。手冊裡寫「擁有者已登入的 Brave」「桌面版 Claude 用瀏覽器做」的步驟，這一輪都由你用這個瀏覽器做。
 - 讀內容用 read 和 links（省），要看版面、配圖或確認發文結果才用 screenshot。
 - 看到登入頁：不要登入、不要輸入任何帳號密碼，停下來，在產出檔「狀態」行寫「卡住（大樓瀏覽器沒登入）」並回報。
 - 動作放慢，像真人一樣；只開這個工作需要的頁面。不發私訊，不做手冊沒寫的互動（追蹤、檢舉、封鎖、刪除一律不做）。
-- 發文、留言、回覆：只能發待核可清單裡擁有者核可過的原文，一字不改。送出前截圖確認文字一字不差，送出後打開那一則確認真的出現，把連結記進手冊規定的紀錄檔。沒有核可的文字一律不發。`;
+- 發文、留言、回覆：只能發 approvals.md 裡擁有者核可過的原文，一字不改。送出前截圖確認文字一字不差，送出後打開那一則確認真的出現，把連結記進手冊規定的紀錄檔。沒有核可的文字一律不發。`;
 const routineOn = (st, r) => (st.overrides && r.id in st.overrides) ? !!st.overrides[r.id] : r.enabled !== false;
+const dayDiff = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5);
+// periods：[{ from, until, every }]，今天落在任一段、而且從 from 起算剛好是每 every 天的那一天才跑
+const inPeriods = (r, date) => !Array.isArray(r.periods) || !r.periods.length || r.periods.some(p => (!p.from || date >= p.from) && (!p.until || date <= p.until) && (!(p.every > 1) || !p.from || dayDiff(p.from, date) % p.every === 0));
 function dueToday(r, n) {
+  if (!inPeriods(r, n.date)) return false;
   if (Array.isArray(r.days) && r.days.length && !r.days.includes(n.wd)) return false;
   if (r.monthDay) {
     const md = String(r.monthDay), m = md.match(/^first-(sun|mon|tue|wed|thu|fri|sat)/i);
@@ -1247,18 +1417,19 @@ function apView(b) {
   const routines = (R?.routines || []).map(r => {
     const last = [...st.runs].reverse().find(x => x.routine === r.id && x.date === n.date);
     const miss = (r.requires || []).filter(c => !st.caps[c]);
-    return { id: r.id, dept: r.dept, title: r.title, time: r.time, days: r.days, monthDay: r.monthDay || null, enabled: routineOn(st, r), fileEnabled: r.enabled !== false, requires: r.requires || [], browser: needsHandoff(r), towerBrowser: !!browserHostsOf(r), missing: miss, today: dueToday(r, n), last: last || null, handoff: st.handoff?.[r.id] || null, gated: !!((b.gates || {})[r.id] || r.gate) };
+    return { id: r.id, dept: r.dept, title: r.title, time: r.time, days: r.days, monthDay: r.monthDay || null, periods: r.periods || null, enabled: routineOn(st, r), fileEnabled: r.enabled !== false, requires: r.requires || [], browser: needsHandoff(r), towerBrowser: !!browserHostsOf(r), missing: miss, today: dueToday(r, n), last: last || null, handoff: st.handoff?.[r.id] || null, gated: !!((b.gates || {})[r.id] || r.gate) };
   });
   watchOwner(b);
   const own = ownerItems(b), reps = st.replies || {};
-  return { owner: { file: own.file, uploadDir: b.uploadDir || '_owner-uploads', workshops: (b.workshops || []).map(({ id, name, desc, match, url, charUrl, projectUrl }) => ({ id, name, desc, match, url, charUrl, projectUrl })), items: own.items.map(x => ({ ...x, dept: (d => d ? deptsOf(b)[d].name : (b.pm?.name || '總管'))(ownerDept(b, x)), chars: charsIn(b, [x.title, x.todo, x.opts, x.files].join(' ')), qa: (st.qa || {})[x.key] || [], reply: reps[x.key] || null })) }, towerBrowserState: { up: browserIsUp, exe: !!BROWSER.exe, enabled: BROWSER.enabled }, permMode: permOf(b), models: MODELS, enabled: st.enabled, dailyCap: st.dailyCap, caps: st.caps, file: R?.file || null, tz: R?.timezone || 'Asia/Taipei', now: n, todayCount: today.filter(x => ['done', 'running', 'error'].includes(x.status) && !/^(reply|ask)-/.test(x.routine || '')).length, routines, runs: st.runs.slice(-60).reverse(), backupDir: backupDirOf(b, BACKUP_ROOT), autonomy: Object.fromEntries(Object.keys(deptsOf(b)).map(id => [id, levelOf(b, id)])), reports: (st.reports || []).slice(-30).reverse(), todayCost: +todayCost(b).toFixed(2), budgetUsd: budgetOf(b) };
+  return { owner: { file: own.file, uploadDir: b.uploadDir || '_owner-uploads', workshops: (b.workshops || []).map(({ id, name, desc, match, url, charUrl, projectUrl }) => ({ id, name, desc, match, url, charUrl, projectUrl })), items: own.items.map(x => ({ ...x, dept: (d => d ? deptsOf(b)[d].name : (b.pm?.name || '總管'))(ownerDept(b, x)), chars: charsIn(b, [x.title, x.todo, x.opts, x.files].join(' ')), qa: (st.qa || {})[x.key] || [], reply: reps[x.key] || null })) }, towerBrowserState: { up: browserIsUp, exe: !!BROWSER.exe, enabled: BROWSER.enabled }, permMode: permOf(b), planReview: Object.fromEntries(Object.keys(deptsOf(b)).map(id => [id, planModeOf(b, id)])), deptPerm: Object.fromEntries(Object.keys(deptsOf(b)).map(id => [id, TUNE.deptPermOf(b, id)])), models: MODELS, enabled: st.enabled, dailyCap: st.dailyCap, caps: st.caps, file: R?.file || null, tz: R?.timezone || 'Asia/Taipei', now: n, todayCount: today.filter(x => ['done', 'running', 'error'].includes(x.status) && !/^(reply|ask)-/.test(x.routine || '')).length, routines, runs: st.runs.slice(-60).reverse(), backupDir: backupDirOf(b, BACKUP_ROOT), autonomy: Object.fromEntries(Object.keys(deptsOf(b)).map(id => [id, levelOf(b, id)])), reports: (st.reports || []).slice(-30).reverse(), todayCost: +todayCost(b).toFixed(2), budgetUsd: budgetOf(b) };
 }
 function apEnqueue(b, r, n, manual) {
   const st = apState(b);
-  const ent = { id: 'auto-' + r.id.replace(/[^\w-]/g, '') + '-' + n.date.replace(/-/g, '') + '-' + String(n.h).padStart(2, '0') + String(n.m).padStart(2, '0') + (st.runs.some(x => x.id.startsWith('auto-' + r.id.replace(/[^\w-]/g, '') + '-' + n.date.replace(/-/g, '') + '-' + String(n.h).padStart(2, '0') + String(n.m).padStart(2, '0'))) ? '-' + Date.now().toString(36).slice(-4) : ''), routine: r.id, title: r.title, dept: r.dept, date: n.date, time: r.time, status: 'queued', at: Date.now(), manual: !!manual };
+  const ent = { id: 'auto-' + r.id.replace(/[^\w-]/g, '') + '-' + n.date.replace(/-/g, '') + '-' + String(n.h).padStart(2, '0') + String(n.m).padStart(2, '0') + (st.runs.some(x => x.id.startsWith('auto-' + r.id.replace(/[^\w-]/g, '') + '-' + n.date.replace(/-/g, '') + '-' + String(n.h).padStart(2, '0') + String(n.m).padStart(2, '0'))) ? '-' + Date.now().toString(36).slice(-4) : ''), routine: r.id, title: r.title, dept: r.dept, date: n.date, time: r.time, status: 'queued', at: Date.now(), manual: !!manual, ...(r.catchUpFrom ? { catchUp: true } : {}) };
   st.runs.push(ent); apQueue.push({ b, r, n, ent }); apSave(b); apPump();
 }
 function apPump() {
+  if (AUTHW?.down()) return; // 登入失效：排著的先不跑，恢復了再跑
   const max = CFG.autopilotConcurrency || 2;
   for (let i = 0; i < apQueue.length && apRunning < max; i++) {
     const job = apQueue[i];
@@ -1283,8 +1454,9 @@ async function apRun({ b, r, n, ent }) {
     ent.model = r.model || MODELS[budgetTier(b, r, routineTier(r), ent)] || MODELS.standard; apSave(b);
     const prev = !r.noHandoff && apState(b).handoff?.[r.id];
     const hosts = browserHostsOf(r);
-    if (hosts) { ent.browser = true; if (!await ensureBrowser(BROWSER, 'https://' + hosts[0] + '/')) throw new Error('大樓瀏覽器開不起來（找不到 Brave／Chrome，或除錯連接埠被占用）'); browserIsUp = true; }
-    const out = await runClaude({ model: ent.model, t, dept, browser: hosts, prompt: (prev ? `上次（${prev.date.slice(5)} ${prev.time}）這個工作留下的交接三行：\n${prev.text}\n先從這裡接著做，已經做完的不用重新翻找。\n\n` : '') + fillVars(r.prompt || r.title, n) + (hosts ? BROWSER_NOTE : '') + (r.noNote ? '' : AUTO_NOTE), mode: r.mode || 'run', phaseName: '自動排程：' + r.title, label: ['自動排程：' + r.title, '例行工作完成'] });
+    if (hosts) { ent.browser = true; if (!await ensureBrowser(BROWSER, 'https://' + hosts[0] + '/')) throw new Error('大樓瀏覽器開不起來（找不到 Brave，或除錯連接埠被占用）'); browserIsUp = true; }
+    const late = r.catchUpFrom ? `（這次是補跑：原定 ${r.catchUpFrom}，大樓當時沒開或 Claude 登入失效，現在 ${hhmm(nowIn(routinesOf(b)?.timezone))} 才跑。照手冊照常做；有時效的照規則處理：內容還有效就補發或順延到下一個空檔，不要因為時段過了就跳過或取消，真的過期才標取消並寫原因。）\n\n` : '';
+    const out = await runClaude({ model: ent.model, t, dept, browser: hosts, prompt: late + (prev ? `上次（${prev.date.slice(5)} ${prev.time}）這個工作留下的交接三行：\n${prev.text}\n先從這裡接著做，已經做完的不用重新翻找。\n\n` : '') + fillVars(r.prompt || r.title, n) + (hosts ? BROWSER_NOTE : '') + (r.noNote ? '' : AUTO_NOTE), mode: r.mode || 'run', phaseName: '自動排程：' + r.title, label: ['自動排程：' + r.title, '例行工作完成'] });
     ent.status = 'done'; ent.summary = String(out.text || '').slice(0, 4000); ent.cost = out.cost || 0;
     if (b.autoCommit && r.mode !== 'plan') { const cm = await autoCommit(b, out.files, r.title, dept ? (deptsOf(b)[dept]?.name || dept) : (b.pm?.name || '總管'), ent.model); if (cm) { ent.commit = cm.msg; if (cm.hash) ent.commitHash = cm.hash; } }
     const txt = String(out.text || ''), st2 = apState(b);
@@ -1293,23 +1465,30 @@ async function apRun({ b, r, n, ent }) {
     if (dept && !String(r.id).startsWith('dlg-') && ['autonomous', 'release'].includes(levelOf(b, dept))) { const sm = txt.match(/#+\s*部門自行決定[^\n]*\n([\s\S]*?)(?=\n#+\s|$)/); const body = sm?.[1]?.trim(); if (body && !/^[（(]?無[)）]?$/.test(body)) apReport(b, { id: 'self-' + ent.id, kind: 'self', dept, title: r.title, summary: body.slice(0, 3000), runId: ent.id, at: Date.now(), status: 'done', seen: false }); }
     await writeDoc(t, `r1-${dept || 'pm'}-report.md`, `# ${r.title}\n\n${n.date} ${r.time} 自動排程\n\n${out.text || ''}`);
   } catch (e) {
+    if (/^Claude 登入失效/.test(String(e.message))) ent.authFail = true;
     ent.status = 'error'; ent.error = rt.abort.signal.aborted ? `超過 ${r.maxMinutes || 25} 分鐘上限，已停止` : String(e.message || e).slice(0, 300);
   } finally {
     clearTimeout(timer); t.running = false; ent.endedAt = Date.now(); apSave(b);
     if (typeof r.onDone === 'function') { try { r.onDone(ent.status === 'done', ent); } catch (e) { console.log('onDone 失敗：', e.message); } }
-    // 任何工作做完，發布排程裡有「立刻＋待發」的項目就馬上派發布
+    // 任何工作做完，發布排程裡有「立刻＋待發」（例如特報）就馬上派發布
     else if (ent.status === 'done' && b.afterReply?.routine && r.id !== b.afterReply.routine) afterReplyCheck(b, b.afterReply);
   }
 }
 function apTick() {
+  if (AUTHW?.down()) return; // 登入失效：先不派工作，恢復後照「漏掉的補跑」依序補做
+  apPump(); // 失效時排著沒跑的，恢復後接著跑
   for (const b of buildings) {
     const st = apState(b); if (!st.enabled) continue;
     const R = routinesOf(b); if (!R) continue;
-    const n = nowIn(R.timezone);
-    for (const r of R.routines) {
+    const n = nowIn(R.timezone), caught = [];
+    // 照時間先後檢查，補跑時才會依原本的順序排隊
+    for (const r0 of [...R.routines].sort((x, y) => slotMin(x) - slotMin(y))) {
+      let r = r0;
       if (!routineOn(st, r) || !dueToday(r, n)) continue;
-      const sm = slotMin(r); if (n.min < sm || n.min > sm + AP_GRACE_MIN) continue;
+      const sm = slotMin(r); if (n.min < sm) continue;
       if (st.runs.some(x => x.routine === r.id && x.date === n.date && !x.manual)) continue;
+      // 補跑：大樓停機漏掉的（超過 30 分鐘），今天之內重開後照順序補做；例行可設 catchUp:false 不補
+      if (n.min > sm + AP_GRACE_MIN) { if (r.catchUp === false || CFG.autopilotCatchUp === false) continue; r = { ...r, catchUpFrom: r.time }; }
       const miss = (r.requires || []).filter(c => !st.caps[c]);
       if (miss.length) { st.runs.push({ id: 'skip-' + r.id + '-' + n.date, routine: r.id, title: r.title, dept: r.dept, date: n.date, time: r.time, status: 'skipped', error: '還沒開通：' + miss.join('、'), at: Date.now() }); apSave(b); continue; }
       const why = gateCheck(b, r, n);
@@ -1321,13 +1500,15 @@ function apTick() {
           apSave(b); emit('notice', { building: b.id, text: `輪到「${r.title}」：這是地端模型的工作，大樓不會交給雲端 AI，請用你的地端流程處理` }); continue;
         }
         st.runs.push({ id: 'hand-' + r.id + '-' + n.date, routine: r.id, title: r.title, dept: r.dept, date: n.date, time: r.time, status: 'handoff', at: Date.now(),
-          prompt: `請照「${b.name}」大樓${dn}的手冊，用我的瀏覽器幫我做這件例行工作：「${r.title}」。\n專案資料夾：${b.dir}\n\n${fillVars(r.prompt || r.title, n)}` });
+          prompt: `請照「${b.name}」大樓${dn}的手冊，用我的瀏覽器（Brave）幫我做這件例行工作：「${r.title}」。\n專案資料夾：${b.dir}\n\n${fillVars(r.prompt || r.title, n)}` });
         apSave(b); emit('notice', { building: b.id, text: `輪到「${r.title}」：需要瀏覽器，請到「自動」面板複製指令給桌面版 Claude` }); continue;
       }
       const used = st.runs.filter(x => x.date === n.date && ['done', 'running', 'queued', 'error'].includes(x.status) && !/^(reply|ask)-/.test(x.routine || '')).length; // 擁有者自己的回覆、提問不算
       if (used >= (st.dailyCap || 40)) { st.runs.push({ id: 'cap-' + r.id + '-' + n.date, routine: r.id, title: r.title, dept: r.dept, date: n.date, time: r.time, status: 'skipped', error: `今天已達上限 ${st.dailyCap} 次`, at: Date.now() }); apSave(b); continue; }
       apEnqueue(b, r, n, false);
+      if (r.catchUpFrom) caught.push(`${r.time} ${r.title}`);
     }
+    if (caught.length) emit('notice', { building: b.id, text: `大樓之前停過（或登入失效），今天漏掉的 ${caught.length} 項例行工作照順序補跑：${caught.slice(0, 5).join('、')}${caught.length > 5 ? '…' : ''}` });
   }
 }
 if (ENGINE !== 'mock' || process.env.TOWER_AUTOPILOT_TEST) setInterval(() => { try { apTick(); } catch (e) { console.log('排程錯誤：', e.message); } }, 20e3);
@@ -1352,6 +1533,7 @@ function followUp(t, text) {
 }
 function cancel(t) {
   runtime.get(t.id)?.abort.abort();
+  askBox.cancelTask(t.id);
   for (const [id, a] of approvals) if (a.taskId === t.id) { a.resolve({ allow: false, message: '任務已取消' }); approvals.delete(id); emit('approval_done', { id, allow: false }); }
   const r = t.rounds[t.rounds.length - 1];
   for (const d of Object.values(r.depts)) if (['planning', 'running', 'review'].includes(d.status)) d.status = 'cancelled';
@@ -1426,7 +1608,7 @@ function cleanDesign(j) {
     if (!/^[a-z]/.test(id)) id = 'dept-' + (i + 1);
     while (seen.has(id)) id += '-2'; seen.add(id);
     const [wall, ink] = PALETTE[i % PALETTE.length];
-    return { id, name: String(d.name || id).trim().slice(0, 12), line: String(d.line || '').trim().slice(0, 8), members: Math.min(6, Math.max(1, Math.round(+d.members || 2))), style: STYLES.includes(d.style) ? d.style : 'research', icon: ICON_NAMES.includes(d.icon) ? d.icon : 'folder', wall, ink, description: String(d.description || '').trim(), prompt: String(d.prompt).trim(), handbook: String(d.handbook || '').trim() };
+    return { id, name: String(d.name || id).trim().slice(0, 12), line: String(d.line || '').trim().slice(0, 8), members: Math.min(6, Math.max(1, Math.round(+d.members || 2))), style: STYLES.includes(d.style) ? d.style : 'research', icon: ICON_NAMES.includes(d.icon) ? d.icon : 'folder', wall, ink, description: String(d.description || '').trim(), prompt: String(d.prompt).trim(), handbook: String(d.handbook || '').trim(), perm: DEPT_PERMS.includes(d.perm) ? d.perm : 'full', planReview: PLAN_MODES.includes(d.review) ? d.review : 'direct' };
   });
   if (depts.length < 2) throw new Error('Claude Code 設計的部門少於 2 個，請把需求寫具體一點再試一次');
   const pm = j.pm || {};
@@ -1440,7 +1622,7 @@ function writeTeam(job, dz) {
     const no = String(i + 1).padStart(2, '0');
     const hb = writeNew(dir, `docs/team/${no}-${d.id}.md`, withInbox(d.handbook || `# ${no} ${d.name}手冊\n\n## 負責範圍\n- ${d.description || d.name}`));
     const ag = writeNew(dir, `.claude/agents/${d.id}.md`, agentMd(d.id, d.description || d.name, d.prompt, hb));
-    return { id: d.id, name: d.name, ...(d.line ? { line: d.line } : {}), members: d.members, style: d.style, icon: d.icon, wall: d.wall, ink: d.ink, agentFile: ag, handbook: hb };
+    return { id: d.id, name: d.name, ...(d.line ? { line: d.line } : {}), members: d.members, style: d.style, icon: d.icon, wall: d.wall, ink: d.ink, agentFile: ag, handbook: hb, ...(d.perm !== 'full' ? { perm: d.perm } : {}), ...(d.planReview === 'review' ? { planReview: 'review' } : {}) };
   });
   if (!['approvals.md', 'docs/approvals.md'].some(f => fs.existsSync(path.join(dir, f)))) writeNew(dir, 'approvals.md', APPROVALS_MD);
   let plan = ['docs/company-plan.md', 'docs/plan.md'].find(f => fs.existsSync(path.join(dir, f))) || '';
@@ -1458,12 +1640,18 @@ ${Q3}
 
 請先看一下專案資料夾現有的內容（README、文件、程式結構、已經有的 .claude/agents），再替這個專案設計 AI 團隊：一位 PM（總管）和 3～8 個部門。這一輪只能閱讀，不要修改任何檔案；檔案會由大樓照你的 JSON 建立。
 
+設計方法（照順序想，團隊要長在擁有者自己的工作流程上，不要套固定範本）：
+1. 先把擁有者的工作拆成流程：觸發 → 輸入 → 處理 → 判斷 → 輸出 → 交給誰。哪些步驟重複、規則清楚、錯了能挽回，就交給 AI；要人情判斷、不可逆、牽涉錢的，AI 只準備資料，留給擁有者決定。
+2. 部門照「產出物」切，不照工具切。每個部門寫清楚：輸入什麼、產出什麼、交給誰。寧可少而清楚。
+3. 權限給到剛好：只需要讀資料、查資料的部門設成只讀；要改檔案但不用跑指令的設成可寫檔；要跑程式、測試、建置的才給可跑指令。
+4. 審核點：會對外（發文、寄信、回客戶）、會花錢、會刪東西、做了收不回的部門，方案設成必定審查；例行、可挽回的設成直接執行。
+
 只回傳一個 JSON（放在 \`\`\`json 區塊），格式：
 {
   "summary": "你怎麼設計這個團隊、為什麼（2～3 句）",
   "pm": { "name": "PM 的稱呼，例如總管、總編輯", "description": "一句話職責", "prompt": "角色設定", "handbook": "PM 手冊（Markdown）" },
   "departments": [
-    { "id": "英文代號", "name": "中文部門名，例如設計部", "line": "所屬產線，例如製作線（可留空）", "members": 2, "style": "dev", "icon": "code", "description": "一句話職責", "prompt": "角色設定", "handbook": "部門手冊（Markdown）" }
+    { "id": "英文代號", "name": "中文部門名，例如設計部", "line": "所屬產線，例如製作線（可留空）", "members": 2, "style": "dev", "icon": "code", "description": "一句話職責", "perm": "read|write|full", "review": "direct|review", "prompt": "角色設定", "handbook": "部門手冊（Markdown）" }
   ],
   "plan": "公司計畫書（Markdown）；專案裡已經有計畫書就給空字串"
 }
@@ -1474,7 +1662,9 @@ ${Q3}
 - style 是辦公室擺設，只能是 board（會議桌）、research（書架）、design（繪圖桌）、dev（電腦桌）、test（測試台）其中之一，選最像那個部門工作場景的。
 - icon 只能是：${ICON_NAMES.join('、')}。
 - prompt：用第二人稱寫這個角色是誰、負責什麼、不做什麼，5～10 行。
-- handbook：至少包含「## 負責範圍」「## 要擁有者核可的事」「## 交付物放哪」三段，具體到這個專案的資料夾與檔案。手冊標題用「# 編號 部門名手冊」，PM 是 00，部門依陣列順序從 01 開始。
+- perm 是部門權限：read＝只讀（執行時也不能改檔、不能跑指令）、write＝可寫檔（不能跑指令）、full＝可跑指令。
+- review 是方案要不要先給擁有者審：review＝必定審查、direct＝直接執行。
+- handbook：至少包含「## 負責範圍」「## 輸入」「## 產出與交給誰」「## 要擁有者核可的事」「## 交付物放哪」五段，具體到這個專案的資料夾與檔案。手冊標題用「# 編號 部門名手冊」，PM 是 00，部門依陣列順序從 01 開始。
 - plan：如果要寫，包含現況、年度目標、時程、核可等級（自動、核可、人）。
 - 部門不要重疊；寧可少而清楚，不要為了湊數加部門。`;
 async function designBuilding(job) {
@@ -1507,13 +1697,18 @@ function runCli(args, env, ms = 20000) {
   });
 }
 async function checkAuth(mode, key) {
+  if (mode === 'subscription' && key) { // 另外加的訂閱帳號：auth status 不會驗證權杖，只能真的問一句
+    if (!CLAUDE_PATH) return { ok: false, text: '找不到 Claude Code。請先安裝 Claude 桌面版或 Claude Code，再重新啟動大樓。' };
+    const r = await runCli(['-p', '只回覆 OK', '--max-turns', '1', '--model', 'haiku'], authEnv({ kind: 'subscription', secret: key }), 60000);
+    return r.code === 0 ? { ok: true, text: '權杖有效' } : { ok: false, text: /401|invalid|authenticat/i.test(r.out + r.err) ? '權杖無效或已過期，請重新執行 claude setup-token' : '檢查失敗：' + (r.err || r.out || '沒有回應').trim().slice(0, 200) };
+  }
   if (mode === 'subscription') {
     if (!CLAUDE_PATH) return { ok: false, text: '找不到 Claude Code。請先安裝 Claude 桌面版或 Claude Code，再重新啟動大樓。' };
     const env = { ...process.env }; delete env.ANTHROPIC_API_KEY;
     const r = await runCli(['auth', 'status'], env);
     let j = null; try { j = JSON.parse(r.out); } catch {}
     if (j?.loggedIn) return { ok: true, text: `已登入${j.email ? '：' + j.email : ''}${j.subscriptionType ? `（${j.subscriptionType} 方案）` : ''}` };
-    if (j) return { ok: false, text: '還沒登入。請在大樓資料夾開終端機，執行 npm run login。' };
+    if (j) return { ok: false, text: '還沒登入。請按「登入 Claude」，瀏覽器會打開登入頁，登入後就會自動接上。' };
     return { ok: false, text: '檢查失敗：' + (r.err || r.out || '沒有回應').trim().slice(0, 200) };
   }
   if (!key) return { ok: false, text: '還沒有 API 金鑰' };
@@ -1525,20 +1720,147 @@ async function checkAuth(mode, key) {
   } catch (e) { return { ok: false, text: '連不到 Anthropic API：' + String(e.message || e).slice(0, 120) }; }
 }
 
+// 用 Claude 登入頁新增帳號：每個帳號一個自己的登入資料夾，在裡面跑 claude auth login（會打開瀏覽器）
+// 登入頁沒有自動完成時，頁面會給一組代碼，主管貼回大樓，再轉給 claude
+const ACCT_DIR = process.env.TOWER_ACCT_DIR || path.join(ROOT, '.tower-accounts');
+const loginJobs = new Map(); // id -> { id, name, dir, proc, status: 'waiting'|'done'|'error', url, text }
+function shareUserConfig(dir) { // 沿用這台電腦 Claude Code 的個人設定與技能，只有登入不同
+  const home = path.join(os.homedir(), '.claude');
+  for (const f of ['settings.json', 'CLAUDE.md']) try { fs.copyFileSync(path.join(home, f), path.join(dir, f)); } catch {}
+  for (const d of ['skills', 'agents', 'commands']) try { if (fs.existsSync(path.join(home, d))) fs.symlinkSync(path.join(home, d), path.join(dir, d), 'junction'); } catch {}
+}
+// 重新登入現有的帳號：登入到它原本的地方（這台電腦的登入，或那個帳號自己的資料夾）。失敗、取消都不刪東西
+function startRelogin(a) {
+  const old = [...loginJobs.values()].find(j => j.keep && j.account === a.id && j.status === 'waiting'); if (old) return old; // 同一個帳號一次只開一個登入
+  const env = a.dir ? authEnv(a) : { ...process.env }; delete env.ANTHROPIC_API_KEY;
+  for (const v of HOST_SESSION_VARS) delete env[v]; // 從 Claude 桌面版開大樓時繼承的工作階段變數，登入時不能帶
+  const job = { id: 'acc-' + crypto.randomBytes(4).toString('hex'), name: acctLabel(a.id), account: a.id, keep: true, status: 'waiting', url: '', text: `已打開 Claude 登入頁，請用「${acctLabel(a.id)}」原本的帳號登入`, startedAt: Date.now() };
+  const pr = job.proc = spawn(CLAUDE_PATH, ['auth', 'login'], { env, cwd: ROOT, windowsHide: true });
+  let out = ''; const onOut = d => { out += d; const m = out.match(/https:\/\/\S+oauth\/authorize\S+/); if (m) job.url = m[0]; };
+  pr.stdout.on('data', onOut); pr.stderr.on('data', onOut); pr.stdin.on('error', () => {});
+  const tm = setTimeout(() => { try { pr.kill(); } catch {} }, 15 * 60e3);
+  pr.on('close', async code => {
+    clearTimeout(tm); job.proc = null; if (job.status !== 'waiting') return;
+    let j = null; if (code === 0) { const r = await runCli(['auth', 'status'], env); try { j = JSON.parse(r.out); } catch {} }
+    if (!j?.loggedIn) {
+      const last = out.replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, '').replace(/Paste code here if prompted >\s*/g, '').trim().split('\n').pop() || '沒有回應';
+      return Object.assign(job, { status: 'error', text: /wasn't accepted|expired/i.test(last) ? '代碼不正確或已過期，請再按一次「重新登入」' : '登入沒有完成：' + last.slice(0, 160) });
+    }
+    if (a.dir) { LOCAL.accounts = accounts().map(x => x.id === a.id ? { ...x, email: j.email || x.email, plan: j.subscriptionType || x.plan } : x); saveLocal(); }
+    const other = a.email && j.email && a.email !== j.email ? `（注意：原本是 ${a.email}，這次登入的是 ${j.email}）` : '';
+    job.text = '登入完成，正在確認大樓叫得動 Claude…';
+    let good = true;
+    if (acctId() !== a.id) AUTHW.clear(a.id); else if (AUTHW.down()) good = await AUTHW.verify({ force: true }); // 有登入不代表叫得動：真的問一句
+    emit('auth', authInfo());
+    Object.assign(job, good ? { status: 'done', text: `已重新登入${j.email ? '：' + j.email : ''}${other}` } : { status: 'error', text: `登入完成了，但大樓還是叫不動 Claude${other}。請把大樓重開一次再試` });
+  });
+  pr.on('error', e => { Object.assign(job, { status: 'error', text: '無法啟動 Claude Code：' + e.message }); });
+  loginJobs.set(job.id, job); return job;
+}
+function startLogin(name) {
+  const id = 'acc-' + crypto.randomBytes(4).toString('hex'), dir = path.join(ACCT_DIR, id);
+  fs.mkdirSync(dir, { recursive: true });
+  const env = authEnv({ kind: 'subscription', dir });
+  const job = { id, name, dir, status: 'waiting', url: '', text: '已打開 Claude 登入頁，請用要新增的帳號登入', startedAt: Date.now() };
+  const pr = job.proc = spawn(CLAUDE_PATH, ['auth', 'login'], { env, cwd: ROOT, windowsHide: true });
+  let out = '';
+  const onOut = d => { out += d; const m = out.match(/https:\/\/\S+oauth\/authorize\S+/); if (m) job.url = m[0]; };
+  pr.stdout.on('data', onOut); pr.stderr.on('data', onOut);
+  const tm = setTimeout(() => { try { pr.kill(); } catch {} }, 15 * 60e3);
+  pr.on('close', async code => {
+    clearTimeout(tm); job.proc = null;
+    if (job.status !== 'waiting') return; // 已取消
+    let j = null; if (code === 0) { const r = await runCli(['auth', 'status'], env); try { j = JSON.parse(r.out); } catch {} }
+    if (!j?.loggedIn) {
+      const last = out.replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, '').replace(/Paste code here if prompted >\s*/g, '').trim().split('\n').pop() || '沒有回應';
+      job.status = 'error'; job.text = /wasn't accepted|expired/i.test(last) ? '代碼不正確或已過期，請重新按「用 Claude 登入」' : '登入沒有完成：' + last.slice(0, 160); fs.rmSync(dir, { recursive: true, force: true }); return; }
+    shareUserConfig(dir);
+    LOCAL.accounts = [...accounts(), { id, name, kind: 'subscription', dir, email: j.email || '', plan: j.subscriptionType || '', addedAt: Date.now() }]; LOCAL.auth = id;
+    saveLocal(); emit('auth', authInfo()); console.log(`新增帳號：${name}（${j.email || '訂閱'}，使用中）`);
+    Object.assign(job, { status: 'done', text: `已登入${j.email ? '：' + j.email : ''}，改用「${name}」` });
+  });
+  pr.on('error', e => { job.status = 'error'; job.text = '無法啟動 Claude Code：' + e.message; });
+  loginJobs.set(id, job);
+  return job;
+}
+const loginView = j => ({ id: j.id, name: j.name, account: j.account || '', status: j.status, url: j.url, text: j.text });
+
 /* ---------- HTTP ---------- */
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.mp4': 'video/mp4', '.ico': 'image/x-icon' };
 function send(res, code, obj) { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); }
+
+/* ---------- 預覽專案檔案（審核時點圖片、影片、網頁、程式碼會全螢幕打開） ---------- */
+const RAW_MIME = { ...MIME, '.htm': 'text/html; charset=utf-8', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.avif': 'image/avif', '.bmp': 'image/bmp', '.webm': 'video/webm', '.mov': 'video/quicktime', '.m4v': 'video/mp4', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4', '.pdf': 'application/pdf', '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.glb': 'model/gltf-binary', '.gltf': 'model/gltf+json' };
+const RAW_TEXT = /\.(md|markdown|txt|csv|tsv|ya?ml|toml|ini|xml|ts|tsx|jsx|py|rb|go|rs|java|kt|swift|c|cc|cpp|h|hpp|cs|php|sh|bat|cmd|ps1|sql|log|jsonl|vue|svelte|scss|sass|less|gd|cfg|conf|env\.example)$/i;
+const RAW_SECRET = /(^|[\\/])(\.env(\..*)?|\.git[\\/].*|id_rsa.*|.*\.(pem|key|p12|pfx)|\.tower-local\.json|\.share-token)$/i;
+function sendRaw(req, res, url, m, ext) {
+  if (ext) return send(res, 403, { error: '展示模式不能預覽專案檔案' });
+  const b = buildings.find(x => x.id === m[1]); if (!b) return send(res, 404, { error: '找不到大樓' });
+  const q = url.searchParams.get('f');
+  if (q != null && !m[2]) {
+    // 允許絕對路徑（在專案裡就行）與 Windows 反斜線；轉成相對路徑的網址再導過去
+    let s = String(q).replace(/^[`'"<]|[`'">]$/g, '').trim().replace(/^file:\/\/\/?/i, '');
+    try { s = decodeURIComponent(s); } catch {}
+    const f = path.resolve(b.dir, s), r = path.relative(b.dir, f);
+    if (!s || r.startsWith('..') || path.isAbsolute(r)) return send(res, 400, { error: '只能預覽專案資料夾裡的檔案' });
+    res.writeHead(302, { Location: `/api/b/${b.id}/raw/` + r.split(path.sep).map(encodeURIComponent).join('/'), 'Cache-Control': 'no-store' }); return res.end();
+  }
+  let rel = ''; try { rel = decodeURIComponent(m[2] || ''); } catch { return send(res, 400, { error: '路徑不正確' }); }
+  const f = path.resolve(b.dir, rel), r = path.relative(b.dir, f);
+  if (!rel || r.startsWith('..') || path.isAbsolute(r)) return send(res, 400, { error: '只能預覽專案資料夾裡的檔案' });
+  if (RAW_SECRET.test(r)) return send(res, 403, { error: '這個檔案可能含密碼或金鑰，不提供預覽' });
+  let st; try { st = fs.statSync(f); } catch { return send(res, 404, { error: '找不到 ' + r.split(path.sep).join('/') }); }
+  if (st.isDirectory()) { const idx = path.join(f, 'index.html'); if (fs.existsSync(idx)) { res.writeHead(302, { Location: url.pathname.replace(/\/?$/, '/') + 'index.html' }); return res.end(); } return send(res, 400, { error: '這是資料夾' }); }
+  const e = path.extname(f).toLowerCase();
+  const type = RAW_MIME[e] || (RAW_TEXT.test(f) ? 'text/plain; charset=utf-8' : 'application/octet-stream');
+  const h = { 'Content-Type': type, 'Cache-Control': 'no-store', 'Accept-Ranges': 'bytes', 'X-Content-Type-Options': 'nosniff' };
+  // 專案裡的網頁、SVG 是 AI 寫的：放進沙盒（不同來源），不能拿大樓的權限呼叫大樓 API
+  if (/html|svg/.test(type)) h['Content-Security-Policy'] = 'sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads';
+  const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+  if (range && st.size) {
+    let a = range[1] === '' ? Math.max(0, st.size - +range[2]) : +range[1], z = range[1] !== '' && range[2] !== '' ? +range[2] : st.size - 1;
+    if (a >= st.size || z < a) { res.writeHead(416, { 'Content-Range': `bytes */${st.size}` }); return res.end(); }
+    z = Math.min(z, st.size - 1);
+    res.writeHead(206, { ...h, 'Content-Range': `bytes ${a}-${z}/${st.size}`, 'Content-Length': z - a + 1 });
+    return req.method === 'HEAD' ? res.end() : fs.createReadStream(f, { start: a, end: z }).pipe(res);
+  }
+  res.writeHead(200, { ...h, 'Content-Length': st.size });
+  fs.createReadStream(f).pipe(res);
+}
 async function body(req) { let s = ''; for await (const c of req) { s += c; if (s.length > 2e6) throw new Error('內容太大'); } return s ? JSON.parse(s) : {}; }
 function state(ext) {
-  if (ext) { const st = state(false), ok = SHARE_BUILDINGS(); return { ...st, share: true, buildings: st.buildings.filter(b => ok.includes(b.id)).map(b => ({ ...b, projectDir: '' })), tasks: st.tasks.filter(t => ok.includes(t.building)), approvals: [], claudePath: '', apiKeyHint: '', setups: [] }; }
+  if (ext) { const st = state(false), ok = SHARE_BUILDINGS(); return { ...st, share: true, requestBuildings: SHARE_REQUEST_BUILDINGS(), reviewBuildings: SHARE_REVIEW_BUILDINGS(), buildings: st.buildings.filter(b => ok.includes(b.id)).map(b => ({ ...b, projectDir: '' })), tasks: st.tasks.filter(t => ok.includes(t.building)), approvals: [], questions: [], claudePath: '', apiKeyHint: '', accounts: [], accountName: '', authDown: null, setups: [] }; }
   return {
     live: true, ready: !!query, engineError, engine: ENGINE, claudePath: CLAUDE_PATH || '', claudeFound: !!CLAUDE_PATH, ...authInfo(), setups: [...setupJobs.values()],
     depts: Object.fromEntries(Object.entries(DEPTS).map(([k, v]) => [k, v.name])),
     buildings: buildings.map(b => ({ id: b.id, name: b.name, projectDir: b.dir, counts: b.counts, departments: b.departments || null, pm: b.pm ? { name: b.pm.name } : null })),
     tasks: [...tasks.values()],
     approvals: [...approvals.values()].map(({ resolve, ...a }) => a),
+    questions: askBox.list(),
   };
 }
+AUTHW = createAuthWatch({
+  acctOf: acctId, log: s => console.log(s),
+  status: async () => { const a = curAcct(); if (a.kind !== 'subscription' || a.secret) return null; const r = await runCli(['auth', 'status'], authEnv()); try { const j = JSON.parse(r.out); return typeof j.loggedIn === 'boolean' ? j.loggedIn : null; } catch { return null; } },
+  probe: async () => (await runCli(['-p', '只回覆 OK', '--max-turns', '1', '--model', 'haiku'], authEnv(), 60000)).code === 0,
+  onChange: d => {
+    emit('auth', authInfo());
+    const today = new Date().toDateString(), lost = d ? [] : buildings.flatMap(b => (apState(b).runs || []).filter(r => r.authFail && new Date(r.at).toDateString() === today));
+    const text = d ? 'Claude 登入失效了：排程先停著，請在工具列的「登入」重新登入' : `Claude 登入恢復了，停著的排程會接著跑${lost.length ? `。失效時已經失敗的 ${lost.length} 件不會自動重做，請到「自動」面板決定要不要重跑` : ''}`;
+    emit('notice', { building: buildings[0]?.id, text });
+    if (!d) apPump();
+  },
+});
+if (ENGINE !== 'mock' && CLAUDE_PATH) { let n = 0; const look = () => { if (AUTHW.down() || n++ % 5 === 0) AUTHW.tick().catch(() => {}); }; setTimeout(look, 3000); setInterval(look, 60e3).unref?.(); } // 平常五分鐘看一次，失效時一分鐘看一次
+const chief = createChief({ tasks, buildings, deptsOf, engine: { review, pushTask, runClaude, MODELS, extractJson } }); // 總管審核
+emitTap = (type, data) => chief.observe(type, data);
+const THEME = createTheme({ ROOT, CONFIG_FILE, CFG, DEPTS, buildings, tasks, deptsOf, emit }); // 電競主題
+// 提醒、發文、行事曆、管理：資料存在這台電腦（.tower-data/）
+const DATA_DIR = process.env.TOWER_DATA_DIR || path.join(ROOT, '.tower-data');
+const REMIND = createReminders({ dataDir: DATA_DIR, buildings, deptsOf, emit });
+const POSTS = createPosts({ ROOT, dataDir: DATA_DIR, CFG, buildings, deptsOf, emit, engine: { claudePath: CLAUDE_PATH, authEnv: () => authEnv(), mock: MOCK } });
+const CAL = createCalendar({ dataDir: DATA_DIR, buildings, deptsOf, tasks, posts: POSTS, todos: REMIND.todos, routinesOf, apState, dueToday, emit, alert: REMIND.alert });
+const MANAGE = createManage({ buildings, deptsOf, tasks, posts: POSTS, routinesOf, apState });
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   const p = url.pathname;
@@ -1547,7 +1869,10 @@ const server = http.createServer(async (req, res) => {
     const cookieOk = (req.headers.cookie || '').split(/;\s*/).includes('tower_share=' + SHARE_TOKEN), qOk = url.searchParams.get('k') === SHARE_TOKEN;
     if (!cookieOk && !qOk) { res.writeHead(403, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end('<meta charset="utf-8"><title>AI 團隊大樓</title><body style="font-family:sans-serif;padding:40px;color:#444"><h2>這是私人展示</h2><p>請使用主人提供的完整分享連結開啟。</p></body>'); }
     if (qOk && !cookieOk) res.setHeader('Set-Cookie', `tower_share=${SHARE_TOKEN}; Path=/; HttpOnly; SameSite=Lax; Secure; Max-Age=86400`);
-    if (req.method !== 'GET' || p.startsWith('/mcp/')) { res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' }); return res.end(JSON.stringify({ error: '展示模式只能看，不能操作' })); }
+    const reqB = p.match(/^\/api\/b\/([\w-]+)\/tasks$/)?.[1];
+    const revT = p.match(/^\/api\/tasks\/([\w-]+)\/(plans\/[\w-]+|approve-all|followups|chief)$/)?.[1]; // chief：總管審核
+    const canPost = req.method === 'POST' && ((reqB && SHARE_REQUEST_BUILDINGS().includes(reqB)) || (revT && SHARE_REVIEW_BUILDINGS().includes(taskBuilding(revT))));
+    if ((req.method !== 'GET' && !canPost) || p.startsWith('/mcp/')) { res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' }); return res.end(JSON.stringify({ error: '分享入口只開放觀看、提交需求與審核方案；其他操作請在主機上進行' })); }
     const bm = p.match(/^\/api\/b\/([\w-]+)\//), tm = p.match(/^\/api\/tasks\/([\w-]+)\//);
     if ((bm && !SHARE_BUILDINGS().includes(bm[1])) || (tm && !SHARE_BUILDINGS().includes(taskBuilding(tm[1])))) { res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' }); return res.end(JSON.stringify({ error: '找不到' })); }
   }
@@ -1560,24 +1885,69 @@ const server = http.createServer(async (req, res) => {
       req.on('close', () => { clients.delete(res); clearInterval(ping); });
       return;
     }
+    if (await THEME.handle(req, res, url, ext)) return;
+    for (const m of [REMIND, POSTS, CAL, MANAGE]) if (await m.handle(req, res, url, ext)) return;
     let mm;
     if ((mm = p.match(/^\/mcp\/([\w-]+)$/))) return handleMcp(req, res, mm[1]);
     if (p.startsWith('/api/')) {
       if (req.method !== 'GET' && req.headers['x-tower'] !== '1') return send(res, 403, { error: '拒絕跨站請求' });
       if (p === '/api/state') return send(res, 200, state(ext));
+      if (p === '/api/events' && req.method === 'GET') {
+        const after = Number(url.searchParams.get('after'));
+        const reset = !url.searchParams.has('after') || !Number.isFinite(after) || after > eventCursor || (eventHistory.length && after < eventHistory[0].id - 1);
+        return send(res, 200, { cursor: eventCursor, state: reset ? state(ext) : null, events: reset ? [] : eventHistory.filter(e => e.id > after && (!ext || shareAllows(e.type, e.data))) });
+      }
       if (p === '/api/pageshot') { const jpg = await PAGESHOT.get(url.searchParams.get('u')); if (!jpg) return send(res, 404, { error: '沒有這個網頁的畫面' }); res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=600' }); return res.end(jpg); }
       if (p === '/api/auth' && req.method === 'POST') {
         const bd = await body(req);
         if (bd.clearKey) delete LOCAL.apiKey;
-        if (typeof bd.apiKey === 'string' && bd.apiKey.trim()) { const k = bd.apiKey.trim(); if (!/^sk-ant-[\w-]{20,}$/.test(k)) return send(res, 400, { error: '金鑰格式不對，應該是 sk-ant- 開頭的一長串文字' }); LOCAL.apiKey = k; }
+        if (typeof bd.apiKey === 'string' && bd.apiKey.trim()) { const k = bd.apiKey.trim(); if (secretKind(k) === 'subscription') return send(res, 400, { error: '這是訂閱帳號的權杖，請用下面的「新增帳號」' }); if (secretKind(k) !== 'api') return send(res, 400, { error: '金鑰格式不對，應該是 sk-ant- 開頭的一長串文字' }); LOCAL.apiKey = k; }
         if (bd.mode) { if (!AUTH_MODES.includes(bd.mode)) return send(res, 400, { error: '不支援這種登入方式' }); if (bd.mode === 'api' && !apiKey()) return send(res, 400, { error: '請先填入 API 金鑰' }); LOCAL.auth = bd.mode; }
-        if (authMode() === 'api' && !apiKey()) LOCAL.auth = 'subscription'; // 金鑰刪掉了就回到訂閱登入
-        saveLocal(); emit('auth', authInfo()); console.log('登入方式：' + AUTH_LABEL[authMode()]);
+        if (bd.account) { if (!AUTH_MODES.includes(bd.account) && !accounts().some(a => a.id === bd.account)) return send(res, 400, { error: '找不到這個帳號' }); if (bd.account === 'api' && !apiKey()) return send(res, 400, { error: '請先填入 API 金鑰' }); LOCAL.auth = bd.account; }
+        if (bd.removeAccount) { const gone = accounts().find(a => a.id === bd.removeAccount); if (gone?.dir) fs.rmSync(gone.dir, { recursive: true, force: true }); LOCAL.accounts = accounts().filter(a => a.id !== bd.removeAccount); if (LOCAL.auth === bd.removeAccount) LOCAL.auth = 'subscription'; }
+        if (acctId() === 'api' && !apiKey()) LOCAL.auth = 'subscription'; // 金鑰刪掉了就回到訂閱登入
+        saveLocal(); emit('auth', authInfo()); console.log('登入方式：' + acctLabel(acctId()));
+        return send(res, 200, authInfo());
+      }
+      // 用 Claude 登入頁新增帳號：開始、查進度、貼代碼、取消
+      if (p === '/api/auth/login' && req.method === 'POST') {
+        const bd = await body(req), name = String(bd.name || '').trim().slice(0, 24);
+        if (bd.account) { // 重新登入現有的帳號
+          const a = bd.account === 'subscription' ? { id: 'subscription', kind: 'subscription' } : accounts().find(x => x.id === bd.account);
+          if (!a) return send(res, 404, { error: '找不到這個帳號' });
+          if (a.kind !== 'subscription' || a.secret) return send(res, 400, { error: '這個帳號是用權杖或 API 金鑰加的，請移除後用新的權杖重新加' });
+          if (!CLAUDE_PATH || MOCK) return send(res, 400, { error: MOCK ? '模擬模式不會登入 Claude' : '找不到 Claude Code' });
+          return send(res, 200, loginView(startRelogin(a)));
+        }
+        if (!name) return send(res, 400, { error: '請幫這個帳號取個名字' });
+        if (!CLAUDE_PATH) return send(res, 400, { error: '找不到 Claude Code' });
+        return send(res, 200, loginView(startLogin(name)));
+      }
+      if ((mm = p.match(/^\/api\/auth\/login\/(acc-[0-9a-f]+)$/))) {
+        const job = loginJobs.get(mm[1]); if (!job) return send(res, 404, { error: '找不到這次登入' });
+        if (req.method === 'POST') {
+          const bd = await body(req);
+          if (bd.cancel && job.status === 'waiting') { job.status = 'error'; job.text = '已取消'; try { job.proc?.kill(); } catch {} if (!job.keep) fs.rmSync(job.dir, { recursive: true, force: true }); }
+          else if (typeof bd.code === 'string' && bd.code.trim() && job.proc) job.proc.stdin.write(bd.code.trim() + '\n');
+        }
+        return send(res, 200, loginView(job));
+      }
+      // 新增帳號：貼上 claude setup-token 的權杖（訂閱）或 API 金鑰，先驗證再存
+      if (p === '/api/auth/accounts' && req.method === 'POST') {
+        const bd = await body(req), secret = String(bd.secret || '').trim(), kind = secretKind(secret), name = String(bd.name || '').trim().slice(0, 24);
+        if (!name) return send(res, 400, { error: '請幫這個帳號取個名字' });
+        if (!kind) return send(res, 400, { error: '格式不對：訂閱帳號的權杖是 sk-ant-oat 開頭，API 金鑰是 sk-ant- 開頭' });
+        if (accounts().some(a => a.secret === secret)) return send(res, 400, { error: '這個帳號已經加過了' });
+        if (ENGINE !== 'mock') { const r = await checkAuth(kind, secret); if (!r.ok) return send(res, 400, { error: r.text }); }
+        const a = { id: 'acc-' + crypto.randomBytes(4).toString('hex'), name, kind, secret, addedAt: Date.now() };
+        LOCAL.accounts = [...accounts(), a]; if (bd.use) LOCAL.auth = a.id;
+        saveLocal(); emit('auth', authInfo()); console.log('新增帳號：' + name + (bd.use ? '（使用中）' : ''));
         return send(res, 200, authInfo());
       }
       if (p === '/api/auth/check' && req.method === 'POST') {
         const bd = await body(req), mode = bd.mode === 'api' ? 'api' : 'subscription', given = typeof bd.apiKey === 'string' ? bd.apiKey.trim() : '';
-        const r = await checkAuth(mode, given || apiKey());
+        let r = await checkAuth(mode, given || apiKey());
+        if (r.ok && mode === 'subscription' && acctId() === 'subscription' && AUTHW.down() && !await AUTHW.verify({ force: true })) r = { ok: false, text: '登入資料在，但叫不動 Claude。請按「登入 Claude」重新登入。' }; // 在別的視窗登入好的：馬上確認，不用等
         if (r.ok && bd.use) { if (given) LOCAL.apiKey = given; LOCAL.auth = mode; saveLocal(); emit('auth', authInfo()); console.log('登入方式：' + AUTH_LABEL[mode]); }
         return send(res, 200, { ...r, ...authInfo() });
       }
@@ -1599,7 +1969,7 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, { ok: true });
       }
       if (p === '/api/browser' && req.method === 'GET') { await checkBrowser(); return send(res, 200, { up: browserIsUp, exe: !!BROWSER.exe }); }
-      if (p === '/api/browser/open' && req.method === 'POST') { const bd = await body(req); const hosts = [...new Set(Object.values(AUTO_BROWSER).flat())], hostOk = s => { try { const h = new URL(s).hostname; return new URL(s).protocol === 'https:' && hosts.some(a => h === a || h.endsWith('.' + a)); } catch { return false; } }; const u = hostOk(bd.url) ? bd.url : hosts[0] ? 'https://' + hosts[0] + '/' : 'about:blank'; const ok = await ensureBrowser(BROWSER, u); browserIsUp = ok; return send(res, ok ? 200 : 500, ok ? { up: true } : { error: '大樓瀏覽器開不起來（找不到 Brave／Chrome，或連接埠被占用）' }); }
+      if (p === '/api/browser/open' && req.method === 'POST') { const bd = await body(req); const u = /^https:\/\/(www\.)?(threads\.(com|net)|chatgpt\.com)\//.test(bd.url || '') ? bd.url : 'https://www.threads.com/'; const ok = await ensureBrowser(BROWSER, u); browserIsUp = ok; return send(res, ok ? 200 : 500, ok ? { up: true } : { error: '大樓瀏覽器開不起來（找不到 Brave，或連接埠被占用）' }); }
       // 人工處理：上傳素材、打開資料夾或檔案、開工坊（只限本機；展示模式的 POST 一律被擋）
       let om;
       if ((om = p.match(/^\/api\/b\/([\w-]+)\/owner\/(upload|open|workshop)$/)) && req.method === 'POST') {
@@ -1646,6 +2016,16 @@ const server = http.createServer(async (req, res) => {
         }
       }
       let apm;
+      let tm2; // 團隊調校：建議（信任、規則）、花費看板、團隊健檢；只給主機看
+      if ((tm2 = p.match(/^\/api\/b\/([\w-]+)\/(tune|cost|tokens|health)$/))) {
+        if (ext) return send(res, 403, { error: '請在主機上查看' });
+        const b = buildings.find(x => x.id === tm2[1]); if (!b) return send(res, 404, { error: '找不到大樓' });
+        if (tm2[2] === 'cost') return send(res, 200, TUNE.costReport(b, url.searchParams.get('days')));
+        if (tm2[2] === 'tokens') return send(res, 200, await TUNE.tokenReport(url.searchParams.get('all') === '1' ? buildings : [b], url.searchParams.get('days'))); // TOKEN 計量：團隊
+        if (tm2[2] === 'health') return send(res, 200, TUNE.healthCheck(b));
+        if (req.method === 'GET') return send(res, 200, TUNE.view(b));
+        try { return send(res, 200, TUNE.answer(b, await body(req))); } catch (e) { return send(res, 400, { error: e.message }); }
+      }
       if ((apm = p.match(/^\/api\/b\/([\w-]+)\/autopilot(?:\/(run|reply|ask))?$/))) {
         const b = buildings.find(x => x.id === apm[1]); if (!b) return send(res, 404, { error: '找不到大樓' });
         if (req.method === 'GET') return send(res, 200, apView(b));
@@ -1673,6 +2053,8 @@ const server = http.createServer(async (req, res) => {
         if (bd.autonomy && typeof bd.autonomy.dept === 'string') { if (!deptsOf(b)[bd.autonomy.dept] || !AUTONOMY.includes(bd.autonomy.level)) return send(res, 400, { error: '沒有這個部門或自主程度' }); st.autonomy = { ...(st.autonomy || {}), [bd.autonomy.dept]: bd.autonomy.level }; }
         if (bd.budgetUsd != null) st.budgetUsd = Math.max(0, Math.min(500, +bd.budgetUsd || 0));
         if (bd.seenReport) for (const x of st.reports || []) if (bd.seenReport === 'all' || x.id === bd.seenReport) x.seen = true;
+        if (bd.planReview && typeof bd.planReview.dept === 'string') { if (!deptsOf(b)[bd.planReview.dept] || !PLAN_MODES.includes(bd.planReview.mode)) return send(res, 400, { error: '沒有這個部門或審查方式' }); st.planReview = { ...(st.planReview || {}), [bd.planReview.dept]: bd.planReview.mode }; }
+        if (bd.deptPerm && typeof bd.deptPerm.dept === 'string') { if (!deptsOf(b)[bd.deptPerm.dept] || !DEPT_PERMS.includes(bd.deptPerm.level)) return send(res, 400, { error: '沒有這個部門或權限等級' }); st.deptPerm = { ...(st.deptPerm || {}), [bd.deptPerm.dept]: bd.deptPerm.level }; }
         if (bd.permMode) { if (!PERM_MODES.includes(bd.permMode)) return send(res, 400, { error: '沒有這個權限模式' }); st.permMode = bd.permMode; }
         if ('enabled' in bd) st.enabled = !!bd.enabled;
         if (bd.dailyCap) st.dailyCap = Math.max(1, Math.min(200, +bd.dailyCap));
@@ -1685,8 +2067,8 @@ const server = http.createServer(async (req, res) => {
         if (req.method === 'GET' && !gm[2]) return send(res, 200, goalsView(b));
         if (req.method !== 'POST') return send(res, 405, { error: 'method' });
         const g = loadGoals(b), bd = await body(req);
-        if (gm[2] === 'import') { if (!query) return send(res, 400, { error: engineError }); if (bd.source) g.source = bd.source; if (g.status === 'drafting') return send(res, 409, { error: (b.pm?.name || 'PM') + '正在處理中' }); importGoals(b, bd.feedback).catch(() => {}); return send(res, 200, { ok: true }); }
-        if (gm[2] === 'chat') { if (!query) return send(res, 400, { error: engineError }); const text = String(bd.text || '').trim(); if (!text) return send(res, 400, { error: '請輸入要調整的內容' }); if (g.status === 'drafting' || g.asking) return send(res, 409, { error: (b.pm?.name || 'PM') + '正在處理上一件事，等他完成再交辦' }); (bd.mode === 'ask' ? askGoals(b, text) : importGoals(b, text)).catch(() => {}); return send(res, 200, { ok: true }); }
+        if (gm[2] === 'import') { if (!query) return send(res, 400, { error: engineError }); if (bd.source) g.source = bd.source; if (g.status === 'drafting') return send(res, 409, { error: '營運總管正在處理中' }); importGoals(b, bd.feedback).catch(() => {}); return send(res, 200, { ok: true }); }
+        if (gm[2] === 'chat') { if (!query) return send(res, 400, { error: engineError }); const text = String(bd.text || '').trim(); if (!text) return send(res, 400, { error: '請輸入要調整的內容' }); if (g.status === 'drafting' || g.asking) return send(res, 409, { error: '營運總管正在處理上一件事，等他完成再交辦' }); (bd.mode === 'ask' ? askGoals(b, text) : importGoals(b, text)).catch(() => {}); return send(res, 200, { ok: true }); }
         if (gm[2] === 'approve') { if (!g.draft) return send(res, 400, { error: '沒有待審核的草案' }); const old = new Map(g.goals.map(x => [x.id, x])); g.goals = g.draft.goals.map(x => { const o = old.get(x.id); return o ? { ...x, manualStatus: o.manualStatus, manualProgress: o.manualProgress } : x; }); g.schedule = g.draft.schedule; if (g.chat?.length) g.chat.push({ role: 'sys', text: '主管核准了新版本', at: Date.now() }); g.summary = g.draft.summary; g.draft = null; g.status = 'approved'; g.approvedAt = Date.now(); saveGoals(b); return send(res, 200, goalsView(b)); }
         if (gm[2] === 'discard') { if (g.draft && g.chat?.length) g.chat.push({ role: 'sys', text: '主管捨棄了這版草案', at: Date.now() }); g.draft = null; g.status = g.goals.length ? 'approved' : 'none'; saveGoals(b); return send(res, 200, goalsView(b)); }
         if (gm[2] === 'update') {
@@ -1736,6 +2118,10 @@ const server = http.createServer(async (req, res) => {
         const list = [...tasks.values()].filter(t => t.building === b.id).map(t => ({ id: t.id, title: t.title, status: t.status, createdAt: t.createdAt, rounds: t.rounds.map(r => ({ n: r.n, text: r.text, createdAt: r.createdAt, status: r.status })) }));
         return send(res, 200, { items, tasks: list });
       }
+      // 預覽專案裡的檔案（圖片、影片、網頁、程式碼…），只限本機；展示模式不開放
+      // /api/b/:id/raw?f=相對或絕對路徑 → 轉到 /api/b/:id/raw/<相對路徑>，網頁裡的相對連結（css、圖片）才找得到
+      let pr;
+      if ((pr = p.match(/^\/api\/b\/([\w-]+)\/raw(?:\/(.*))?$/)) && req.method === 'GET') return sendRaw(req, res, url, pr, ext);
       // 專案裡的文字檔（待核可卡片上的 md 等），只限本機；展示模式不開放
       let pf;
       if ((pf = p.match(/^\/api\/b\/([\w-]+)\/file$/)) && req.method === 'GET') {
@@ -1774,10 +2160,12 @@ const server = http.createServer(async (req, res) => {
       if ((m = p.match(/^\/api\/b\/([\w-]+)\/tasks$/)) && req.method === 'POST') {
         if (!query) return send(res, 400, { error: engineError });
         const b = buildings.find(x => x.id === m[1]); if (!b) return send(res, 404, { error: '找不到大樓' });
-        const { text, goalId } = await body(req); if (!text?.trim()) return send(res, 400, { error: '請輸入需求' });
-        return send(res, 200, createTask(b.id, text.trim(), goalId));
+        const { text, goalId } = await body(req); if (typeof text !== 'string' || !text.trim()) return send(res, 400, { error: '請輸入需求' });
+        if (ext && text.length > 12000) return send(res, 400, { error: '需求請控制在 12000 字內' });
+        if (ext && [...tasks.values()].some(t => t.building === b.id && ['planning', 'running'].includes(t.status))) return send(res, 429, { error: 'Demo 正在處理上一個需求，請稍後再送出' });
+        return send(res, 200, createTask(b.id, text.trim(), ext ? undefined : goalId));
       }
-      if ((m = p.match(/^\/api\/tasks\/([\w-]+)\/(plans\/([\w-]+)|approve-all|followups|cancel)$/)) && req.method === 'POST') {
+      if ((m = p.match(/^\/api\/tasks\/([\w-]+)\/(plans\/([\w-]+)|approve-all|followups|cancel|chief)$/)) && req.method === 'POST') {
         const t = tasks.get(m[1]); if (!t) return send(res, 404, { error: '找不到任務' });
         const b = await body(req);
         if (m[3] && b.action === 'ask') {
@@ -1789,11 +2177,13 @@ const server = http.createServer(async (req, res) => {
           askPlan(t, m[3], q).catch(() => {}); return send(res, 200, t);
         }
         if (m[3]) await review(t, m[3], b.action, b);
+        else if (m[2] === 'chief') return send(res, 200, { ...t, chiefResult: await chief.submit(t, b) }); // 總管審核一次送出
         else if (m[2] === 'approve-all') { for (const [d, x] of Object.entries(t.rounds.at(-1).depts)) if (x.status === 'review') await review(t, d, 'approve', {}); }
         else if (m[2] === 'followups') { if (!b.text?.trim()) return send(res, 400, { error: '請輸入追加的需求' }); followUp(t, b.text.trim()); }
         else if (m[2] === 'cancel') cancel(t);
         return send(res, 200, t);
       }
+      if ((m = p.match(/^\/api\/questions\/([\w-]+)$/)) && req.method === 'POST') { const r = askBox.answer(m[1], await body(req)); return send(res, r.error ? 404 : 200, r); }
       if ((m = p.match(/^\/api\/approvals\/([\w-]+)$/)) && req.method === 'POST') {
         const a = approvals.get(m[1]); if (!a) return send(res, 404, { error: '這個請求已處理或過期' });
         const b = await body(req); a.resolve({ allow: !!b.allow, message: b.message });
@@ -1802,9 +2192,15 @@ const server = http.createServer(async (req, res) => {
       return send(res, 404, { error: '沒有這個 API' });
     }
     // 靜態檔案
-    let f = path.normalize(path.join(PUBLIC, p === '/' ? 'index.html' : decodeURIComponent(p)));
+    let f = path.normalize(path.join(PUBLIC, p === '/' ? 'index.html' : decodeURIComponent(p) + (p.endsWith('/') ? 'index.html' : '')));
     if (!f.startsWith(PUBLIC)) return send(res, 403, { error: 'forbidden' });
-    const data = await fsp.readFile(f);
+    let data; try { data = await fsp.readFile(f); } catch (e) {
+      // 網址沒有副檔名（像 /tools/test）：先找同名的 .html；是資料夾而且裡面有 index.html，轉到「/」結尾的網址；都沒有就是 404（以前碰到同名資料夾會回 EISDIR）
+      if ((e.code !== 'EISDIR' && e.code !== 'ENOENT') || path.extname(f)) throw e;
+      if (fs.existsSync(f + '.html')) { f += '.html'; data = await fsp.readFile(f); }
+      else if (e.code === 'EISDIR' && fs.existsSync(path.join(f, 'index.html'))) { res.writeHead(301, { Location: p + '/' + url.search }); return res.end(); }
+      else return send(res, 404, { error: 'not found' });
+    }
     res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
     res.end(data);
   } catch (e) {
@@ -1819,9 +2215,9 @@ server.headersTimeout = 120000;
 server.listen(PORT, '127.0.0.1', () => {
   console.log(`\nAI 團隊大樓已啟動：http://localhost:${PORT}`);
   console.log(`引擎：${{ 'claude-code': '本機 Claude Code', mock: '模擬模式（不呼叫 Claude）' }[ENGINE]}`);
-  if (ENGINE !== 'mock') console.log(`登入方式：${AUTH_LABEL[authMode()]}（可在大樓工具列的「登入」切換）`);
+  if (ENGINE !== 'mock') console.log(`登入方式：${acctLabel(acctId())}（可在大樓工具列的「登入」切換）`);
   if (ENGINE === 'claude-code') console.log(`Claude Code：${CLAUDE_PATH || '找不到'}`);
   if (!query) console.log('⚠ ' + engineError);
-  if (ENGINE !== 'mock' && authMode() === 'api' && !apiKey()) console.log('⚠ 登入方式是 API 金鑰，但還沒設定金鑰。請在大樓工具列的「登入」填入，或設定環境變數 ANTHROPIC_API_KEY。');
+  if (ENGINE !== 'mock' && acctId() === 'api' && !apiKey()) console.log('⚠ 登入方式是 API 金鑰，但還沒設定金鑰。請在大樓工具列的「登入」填入，或設定環境變數 ANTHROPIC_API_KEY。');
   for (const b of buildings) console.log(`大樓「${b.name}」→ ${b.dir}`);
 });

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>發文・AI 團隊大樓</title>
+<link rel="stylesheet" href="./post.css">
+</head>
+<body>
+<header id="top">
+  <button id="bBack" class="back" hidden></button><!-- 從行事曆、管理打開的：左上角回上一頁 -->
+  <b class="logo">發文</b>
+  <select id="bsel" title="哪一棟"></select>
+  <nav id="tabs"><button data-tab="edit" class="on">編輯</button><button data-tab="cal">排程行事曆</button><button data-tab="list">草稿</button></nav>
+  <span class="grow"></span>
+  <span id="saved" class="muted"></span>
+  <button id="bClose" class="icon" title="關掉">✕</button>
+</header>
+
+<main id="edit" class="view on">
+  <section id="left">
+    <div class="row">
+      <input id="title" placeholder="這篇的名字（給你自己看）" maxlength="80">
+      <button id="bNew" class="ghost">＋ 新的一篇</button>
+    </div>
+    <div class="row plats" id="plats"></div>
+    <div class="row"><label class="muted small" for="dsel">哪個部門的</label><select id="dsel"></select></div>
+    <div id="route" class="muted small"></div>
+    <div id="status" hidden></div>
+
+    <label class="lab">文案 <span id="count" class="muted small"></span></label>
+    <textarea id="body" rows="9" placeholder="直接打，或在下面跟 AI 說要寫什麼"></textarea>
+
+    <div id="chat" class="box">
+      <div id="chatTop" class="row" hidden style="justify-content:flex-end"><button id="bClear" class="ghost small" title="文案和附件不會動">清空對話</button></div>
+      <div id="msgs"></div>
+      <div id="busy" class="muted small" hidden></div>
+      <div class="row ask"><textarea id="say" rows="2" placeholder="跟 AI 說要怎麼寫、怎麼改（Enter 送出）"></textarea><button id="bSay">送出</button></div>
+    </div>
+
+    <label class="lab">圖片、影片 <span class="muted small">拖進來、或按＋（手機會開相簿或檔案）</span></label>
+    <div id="tray"></div>
+    <input id="pick" type="file" accept="image/*,video/*" multiple hidden>
+
+    <footer id="acts">
+      <button id="bDry" class="ghost small" title="用大樓瀏覽器把文字和附件都放好、截圖確認，但不按發佈">試發</button>
+      <span class="grow"></span>
+      <input id="when" type="datetime-local">
+      <button id="bSched" class="ghost">排程</button>
+      <button id="bPub" class="pri">發佈</button>
+    </footer>
+  </section>
+
+  <section id="right">
+    <nav id="ptabs"></nav>
+    <div id="phone"><div id="pv"></div></div>
+  </section>
+</main>
+
+<main id="cal" class="view">
+  <div class="calwrap">
+    <div class="calhead"><button id="cPrev" class="ghost">‹</button><b id="cTitle"></b><button id="cNext" class="ghost">›</button><button id="cToday" class="ghost small">今天</button><span class="grow"></span><span class="legend"><i class="st-scheduled"></i>排程 <i class="st-published"></i>已發 <i class="st-failed"></i>沒發成</span></div>
+    <div id="cgrid"></div>
+  </div>
+  <aside id="cdrafts"><b>還沒排的草稿</b><p class="muted small">拖到日期上排時間</p><div id="cdl"></div></aside>
+</main>
+
+<main id="list" class="view"><div id="plist"></div></main>
+
+<div id="dlg" hidden><div class="dbox"><div id="dtext"></div><div class="row"><span class="grow"></span><button id="dNo" class="ghost">取消</button><button id="dYes" class="pri">確定</button></div></div></div>
+<div id="drop" hidden><b>放開就加進這篇</b></div>
+<div id="toast" hidden></div>
+<script type="module" src="./post.js"></script>
+</body>
+</html>
